@@ -1,0 +1,78 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb,booktabs}
+\usepackage{hyperref}
+
+\title{\textbf{Governing Equations for Rate of Penetration (ROP) Prediction Using Artificial Neural Networks}\\
+\large Well K-429 Research Reference --- Department of Petroleum Engineering, University of Kirkuk}
+\author{Prepared by: Omar Yilmaz Ezzeldin}
+\date{}
+
+\begin{document}
+\maketitle
+
+\section{Drilling Mechanics and Hydraulics}
+\begin{equation}
+\text{ROP} = \frac{D_{\text{to}} - D_{\text{from}}}{\Delta t_{\text{drill}}} \qquad [\text{m/h}]
+\end{equation}
+
+\begin{equation}
+\text{HHP} = \frac{P_p \cdot Q_{\text{gpm}}}{1714}, \qquad Q_{\text{gpm}} = 0.264172 \, Q_{\text{L/min}}
+\end{equation}
+
+\begin{equation}
+\text{MSE} = \frac{4\,\text{WOB}}{\pi d_b^2} + \frac{480\, N \cdot T}{d_b^2 \cdot \text{ROP}}
+\end{equation}
+\noindent\textit{Note: Surface torque $T$ is not recorded in the Well K-429 Daily Drilling Reports; MSE is included as the theoretical drilling-efficiency reference (Dupriest and Koederitz, 2005).}
+
+\section{Constrained Bourgoyne and Young (1974) Baseline}
+\begin{equation}
+\text{ROP} = f_1 \cdot f_2 \cdot f_4 \cdot f_5 \cdot f_6 \cdot f_7 \cdot f_8
+\end{equation}
+\begin{equation}
+\ln(\text{ROP}) = a_1 + a_2\left(\frac{10000 - D_{\text{ft}}}{10000}\right) - a_4(\text{MW} - 1.0)
++ a_5\ln\!\left(\frac{\text{WOB}}{d_b}\right) + a_6\ln\!\left(\frac{N}{60}\right)
+- a_7\left(\frac{h_{\text{cum}}}{50}\right) + a_8\ln\!\left(\frac{P_p \cdot Q}{10^5}\right)
+\end{equation}
+subject to the physical non-negativity constraints $a_2, a_4, a_5, a_6, a_7, a_8 \ge 0$. Fitted exponents on Well K-429 ($N = 84$ clean intervals):
+\[
+a_1 = -1.4308,\quad a_2 = 2.6178,\quad a_4 = 2.1497,\quad a_5 = 0.1870,\quad a_6 = 0.0000,\quad a_7 = 0.3058,\quad a_8 = 0.1250.
+\]
+
+\section{Regularized Multilayer Perceptron (MLP-ANN)}
+Input features are standardized strictly inside each training fold to prevent data leakage:
+\begin{equation}
+z_j = \frac{x_j - \mu_j}{\sigma_j}, \qquad j = 1, 2, \dots, 9.
+\end{equation}
+Hidden layer ($H = 4$ neurons, $\tanh$ activation) and linear output layer:
+\begin{equation}
+h_k = \tanh\!\left(b_{1,k} + \sum_{j=1}^{9} W_{1,jk}\, z_j\right), \qquad k = 1, \dots, H,
+\end{equation}
+\begin{equation}
+\widehat{\text{ROP}}_{\text{ANN}} = b_2 + \sum_{k=1}^{H} W_{2,k}\, h_k.
+\end{equation}
+Regularized L2 loss function ($\alpha = 8.0$):
+\begin{equation}
+\mathcal{L}(\theta) = \frac{1}{2N}\sum_{i=1}^{N}\left(\widehat{\text{ROP}}_i - \text{ROP}_i\right)^2
++ \frac{\alpha}{2N}\left(\|W_1\|_F^2 + \|W_2\|_2^2\right).
+\end{equation}
+
+\section{Physics-Guided Hybrid BYM-ANN}
+\begin{equation}
+\mathbf{x}_{\text{hybrid}} = \left[\, z_1, z_2, \dots, z_9,\; z_{\widehat{\text{ROP}}_{\text{BYM}}} \,\right]^T
+\end{equation}
+where $\widehat{\text{ROP}}_{\text{BYM}}$ is computed exclusively from the constrained Bourgoyne and Young model fitted inside the active training fold.
+
+\section{Evaluation Metrics}
+\begin{equation}
+R^2 = 1 - \frac{\sum_{i=1}^{N}(y_i - \hat{y}_i)^2}{\sum_{i=1}^{N}(y_i - \bar{y})^2},
+\qquad
+\text{RMSE} = \sqrt{\frac{1}{N}\sum_{i=1}^{N}(y_i - \hat{y}_i)^2},
+\end{equation}
+\begin{equation}
+\text{MAE} = \frac{1}{N}\sum_{i=1}^{N}\left|y_i - \hat{y}_i\right|,
+\qquad
+\text{AAPE} = \frac{100}{N}\sum_{i=1}^{N}\left|\frac{y_i - \hat{y}_i}{y_i}\right|.
+\end{equation}
+
+\end{document}

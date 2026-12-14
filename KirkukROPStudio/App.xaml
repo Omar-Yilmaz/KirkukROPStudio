@@ -1,0 +1,11 @@
+<Application x:Class="KirkukROPStudio.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             StartupUri="MainWindow.xaml">
+    <Application.Resources>
+        <SolidColorBrush x:Key="NavyBrush" Color="#142F52"/>
+        <SolidColorBrush x:Key="SlateHeaderBrush" Color="#DCE6F2"/>
+        <SolidColorBrush x:Key="CanvasBrush" Color="#F6F8FB"/>
+        <SolidColorBrush x:Key="BorderBrush" Color="#CBD5E1"/>
+    </Application.Resources>
+</Application>

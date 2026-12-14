@@ -1,0 +1,5 @@
+Model,RandomCV_R2,RandomCV_RMSE,RandomCV_MAE,RandomCV_AAPE_%,BitGroupCV_R2,BitGroupCV_RMSE,BitGroupCV_MAE,BitGroupCV_AAPE_%
+Bourgoyne-Young (Constrained),-0.017,0.885,0.648,56.1,-0.134,0.934,0.676,57.7
+Ridge Regression (Linear),0.045,0.857,0.656,63.5,0.054,0.853,0.657,64.3
+"MLP-ANN (4h, alpha=8.0)",0.068,0.847,0.652,63.6,0.081,0.841,0.653,65.2
+Hybrid BYM-ANN (4h),0.067,0.847,0.651,63.5,0.037,0.861,0.663,65.9

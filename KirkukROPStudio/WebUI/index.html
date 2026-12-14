@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Kirkuk ROP Studio — Well K-429</title>
+  <link rel="stylesheet" href="vendor/katex.min.css" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">K429</div>
+        <div>
+          <h1 class="brand-title">Kirkuk ROP Studio</h1>
+          <p class="brand-sub">University of Kirkuk &middot; Petroleum Engineering ML Workbench (.NET 8 Native Engine)</p>
+        </div>
+      </div>
+      <div class="topbar-meta">
+        <span class="meta-pill" id="metaRows">Loading K-429...</span>
+        <span class="meta-pill meta-pill-accent" id="metaCvMode">Bit-Run Grouped CV</span>
+      </div>
+    </header>
+
+    <!-- 6-Tab Navigation -->
+    <nav class="tabbar" role="tablist" aria-label="Workspace Sections">
+      <button class="tab-btn active" role="tab" aria-selected="true" data-tab="data">1. Data &amp; Multi-Well</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="training">2. 4-Model Training &amp; CV</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="predictor">3. Live Predictor &amp; Optimizer</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="equations">4. LaTeX Equations</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="figures">5. Research Figures</button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="glossary">6. Bilingual Glossary (EN/AR)</button>
+    </nav>
+
+    <!-- Toast Banner -->
+    <div id="toastHost" class="toast-host" aria-live="polite"></div>
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <!-- TAB 1: DATA & MULTI-WELL MANAGER -->
+      <section id="tab-data" class="tab-panel active">
+        <div class="panel-header">
+          <div>
+            <h2>Data &amp; Multi-Well Manager</h2>
+            <p class="muted">Clean formation-drilling intervals with automatic cumulative bit-hour reconstruction.</p>
+          </div>
+          <div class="btn-group">
+            <button class="btn btn-primary" id="btnAppendWell">+ Append Well (.csv / .xlsx)</button>
+            <button class="btn btn-secondary" id="btnReplaceWell">Replace Dataset</button>
+            <button class="btn btn-ghost" id="btnResetK429">Reset K-429</button>
+          </div>
+        </div>
+
+        <div class="kpi-grid" id="dataKpis"></div>
+
+        <div class="two-col">
+          <div class="card">
+            <div class="card-head">
+              <h3>Loaded Wells</h3>
+              <span class="badge" id="badgeWellCount">1 Well</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table" id="wellsTable">
+                <thead>
+                  <tr>
+                    <th>Well ID</th>
+                    <th class="num">Rows</th>
+                    <th class="num">Depth Range (m)</th>
+                    <th class="num">Bit Runs</th>
+                    <th class="num">Mean ROP (m/h)</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h3>Hole-Section Summary</h3>
+              <span class="badge">Casing Profile</span>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table" id="holeTable">
+                <thead>
+                  <tr>
+                    <th class="num">Hole (in)</th>
+                    <th class="num">Rows</th>
+                    <th class="num">Depth (m)</th>
+                    <th class="num">Mean ROP</th>
+                    <th class="num">Mean WOB</th>
+                    <th class="num">Mean RPM</th>
+                    <th class="num">MW (g/cc)</th>
+                  </tr>
+                </thead>
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h3>Drilling Intervals Preview</h3>
+            <input type="search" id="dataFilterInput" class="search-input" placeholder="Filter by Well ID, Bit #, or Hole Size..." />
+          </div>
+          <div class="table-wrap table-scroll">
+            <table class="data-table" id="intervalsTable">
+              <thead>
+                <tr>
+                  <th>Well</th>
+                  <th class="num">Day</th>
+                  <th class="num">Hole (in)</th>
+                  <th class="num">Bit #</th>
+                  <th class="num">From (m)</th>
+                  <th class="num">To (m)</th>
+                  <th class="num">Drill (h)</th>
+                  <th class="num">ROP (m/h)</th>
+                  <th class="num">WOB (t)</th>
+                  <th class="num">RPM</th>
+                  <th class="num">PP (psi)</th>
+                  <th class="num">Q (L/m)</th>
+                  <th class="num">MW</th>
+                  <th class="num">Wear (h)</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: 4-MODEL TRAINING & LEAKAGE-FREE CV -->
+      <section id="tab-training" class="tab-panel">
+        <div class="panel-header">
+          <div>
+            <h2>4-Model C# ML Training &amp; Leakage-Free Cross-Validation</h2>
+            <p class="muted">Standardization and Bourgoyne-Young fits remain strictly inside training folds (zero data leakage).</p>
+          </div>
+          <div class="btn-group">
+            <button class="btn btn-secondary" id="btnExportMetricsCsv">Export Metrics CSV</button>
+            <button class="btn btn-secondary" id="btnExportPredsCsv">Export OOF Predictions CSV</button>
+            <button class="btn btn-ghost" id="btnExportWeightsCsv">Export ANN Weights CSV</button>
+          </div>
+        </div>
+
+        <!-- Hyperparameters & CV Selector -->
+        <div class="card control-bar">
+          <div class="control-group">
+            <label class="control-label">Validation Protocol</label>
+            <div class="segmented" role="group" aria-label="Cross-Validation Mode">
+              <button class="seg-btn active" data-cv="bitgroup">Bit-Group CV</button>
+              <button class="seg-btn" data-cv="kfold">5-Fold CV</button>
+              <button class="seg-btn" data-cv="blindwell" id="btnCvBlindWell" title="Requires at least 2 distinct wells loaded">Blind Well (LOWO)</button>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label class="control-label" for="inpHidden">Hidden Neurons: <strong id="lblHidden" class="num">4</strong></label>
+            <input type="range" id="inpHidden" min="2" max="10" step="1" value="4" />
+          </div>
+
+          <div class="control-group">
+            <label class="control-label" for="inpAlpha">L2 Alpha (&alpha;): <strong id="lblAlpha" class="num">8.0</strong></label>
+            <input type="range" id="inpAlpha" min="0.5" max="25" step="0.5" value="8" />
+          </div>
+
+          <div class="control-group">
+            <label class="control-label" for="inpEpochs">Epochs: <strong id="lblEpochs" class="num">500</strong></label>
+            <input type="range" id="inpEpochs" min="200" max="900" step="50" value="500" />
+          </div>
+
+          <div class="control-group control-action">
+            <button class="btn btn-primary" id="btnTrainModels">Train 4 Models</button>
+            <span class="muted small" id="trainStatusText">Ready</span>
+          </div>
+        </div>
+
+        <!-- Metrics Table -->
+        <div class="card">
+          <div class="card-head">
+            <h3>Out-of-Fold Model Benchmark</h3>
+            <span class="badge" id="badgeCvSummary">Bit-Run Grouped CV</span>
+          </div>
+          <div class="table-wrap">
+            <table class="data-table" id="metricsTable">
+              <thead>
+                <tr>
+                  <th>Model</th>
+                  <th class="num">Active CV R&sup2;</th>
+                  <th class="num">RMSE (m/h)</th>
+                  <th class="num">MAE (m/h)</th>
+                  <th class="num">AAPE (%)</th>
+                  <th class="num">Random 5-Fold R&sup2;</th>
+                  <th class="num">Random RMSE</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Charts Grid: Depth-Track + Predicted vs Actual + Residuals + PFI -->
+        <div class="charts-grid-2">
+          <div class="card chart-card">
+            <div class="card-head">
+              <div>
+                <h3>Depth-Track ROP Log (Inverted Y-Axis)</h3>
+                <p class="muted small">Actual intervals color-coded by hole section vs. out-of-fold model curves.</p>
+              </div>
+              <button class="btn btn-xs btn-ghost" data-export-chart="depthTrack" data-export-name="k429_depth_track_rop.png">PNG (2&times;)</button>
+            </div>
+            <div class="chart-box chart-box-tall"><canvas id="chartDepthTrack"></canvas></div>
+          </div>
+
+          <div class="card chart-card">
+            <div class="card-head">
+              <div>
+                <h3>Predicted vs. Actual ROP (Out-of-Fold)</h3>
+                <p class="muted small">1:1 parity line with selectable model overlay.</p>
+              </div>
+              <div class="btn-group">
+                <select id="selParityModel" class="select-sm" aria-label="Select model for parity plot">
+                  <option value="hybrid">Hybrid BYM-ANN</option>
+                  <option value="ann">MLP-ANN</option>
+                  <option value="ridge">Ridge Linear</option>
+                  <option value="bym">Bourgoyne-Young</option>
+                </select>
+                <button class="btn btn-xs btn-ghost" data-export-chart="parity" data-export-name="k429_predicted_vs_actual.png">PNG (2&times;)</button>
+              </div>
+            </div>
+            <div class="chart-box chart-box-tall"><canvas id="chartParity"></canvas></div>
+          </div>
+
+          <div class="card chart-card">
+            <div class="card-head">
+              <div>
+                <h3>Residuals vs. Predicted ROP</h3>
+                <p class="muted small">Out-of-fold error (Actual &minus; Predicted) across operating range.</p>
+              </div>
+              <button class="btn btn-xs btn-ghost" data-export-chart="residuals" data-export-name="k429_residuals.png">PNG (2&times;)</button>
+            </div>
+            <div class="chart-box"><canvas id="chartResiduals"></canvas></div>
+          </div>
+
+          <div class="card chart-card">
+            <div class="card-head">
+              <div>
+                <h3>Permutation Feature Importance (&Delta;RMSE)</h3>
+                <p class="muted small">Mean RMSE increase across 5 deterministic feature permutations.</p>
+              </div>
+              <button class="btn btn-xs btn-ghost" data-export-chart="pfi" data-export-name="k429_feature_importance.png">PNG (2&times;)</button>
+            </div>
+            <div class="chart-box"><canvas id="chartPfi"></canvas></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: LIVE ROP PREDICTOR & WOB x RPM OPTIMIZER -->
+      <section id="tab-predictor" class="tab-panel">
+        <div class="panel-header">
+          <div>
+            <h2>Live ROP Predictor &amp; WOB &times; RPM Optimizer</h2>
+            <p class="muted">Real-time C# inference across all 4 models with safe operating envelope guardrails.</p>
+          </div>
+          <div class="btn-group">
+            <button class="btn btn-secondary preset-btn" data-preset="17.5">17.5" Surface</button>
+            <button class="btn btn-secondary preset-btn" data-preset="12.25">12.25" Interm.</button>
+            <button class="btn btn-secondary preset-btn" data-preset="8.5">8.5" Prod.</button>
+            <button class="btn btn-primary" id="btnOptimize">Optimize WOB &times; RPM</button>
+          </div>
+        </div>
+
+        <!-- Extrapolation Guardrail Banner -->
+        <div id="extrapolationBanner" class="alert-amber hidden" role="status">
+          <strong>Extrapolation Warning:</strong>
+          <span id="extrapolationText"></span>
+        </div>
+
+        <div class="predictor-layout">
+          <!-- Left: Controls -->
+          <div class="card">
+            <div class="card-head">
+              <h3>Drilling Parameters</h3>
+              <span class="badge" id="predLatency">&lt; 5 ms</span>
+            </div>
+            <div class="sliders-grid">
+              <div class="slider-item">
+                <div class="slider-top">
+                  <label for="slDepth">Mid Depth (m)</label>
+                  <span class="slider-val num" id="valDepth">710 m</span>
+                </div>
+                <input type="range" id="slDepth" min="50" max="1600" step="10" value="710" />
+                <div class="slider-bound num" id="bndDepth"></div>
+              </div>
+
+              <div class="slider-item">
+                <div class="slider-top">
+                  <label for="slWob">Weight on Bit — WOB (ton)</label>
+                  <span class="slider-val num" id="valWob">8.5 t</span>
+                </div>
+                <input type="range" id="slWob" min="2" max="18" step="0.5" value="8.5" />
+                <div class="slider-bound num" id="bndWob"></div>
+              </div>
+
+              <div class="slider-item">
+                <div class="slider-top">
+                  <label for="slRpm">Rotary Speed — RPM</label>
+                  <span class="slider-val num" id="valRpm">95 rpm</span>
+                </div>
+                <input type="range" id="slRpm" min="40" max="160" step="5" value="95" />
+                <div class="slider-bound num" id="bndRpm"></div>
+              </div>
+
+              <div class="slider-item">
+                <div class="slider-top">
+                  <label for="slQ">Flow Rate — Q (L/min)</label>
+                  <span class="slider-val num" id="valQ">1450 L/m</span>
+                </div>
+                <input type="range" id="slQ" min="600" max="2400" step="25" value="1450" />
+                <div class="slider-bound num" id="bndQ"></div>
+              </div>
+
+              <div class="slider-item">
+                <div class="slider-top">
+                  <label for="slMw">Mud Weight — &rho;<sub>m</sub> (g/cc)</label>
+                  <span class="slider-val num" id="valMw">1.12 g/cc</span>
+                </div>
+                <input type="range" id="slMw" min="0.98" max="1.45" step="0.01" value="1.12" />
+                <div class="slider-bound num" id="bndMw"></div>
+              </div>
+
+              <div class="slider-item">
+                <div class="slider-top">
+                  <label for="slPp">Pump Pressure — P<sub>p</sub> (psi)</label>
+                  <span class="slider-val num" id="valPp">1300 psi</span>
+                </div>
+                <input type="range" id="slPp" min="400" max="2600" step="25" value="1300" />
+                <div class="slider-bound num" id="bndPp"></div>
+              </div>
+
+              <div class="slider-item">
+                <div class="slider-top">
+                  <label for="slHole">Bit Size — D<sub>b</sub> (in)</label>
+                  <span class="slider-val num" id="valHole">12.25 in</span>
+                </div>
+                <select id="slHole" class="select-full">
+                  <option value="17.5">17.50" Surface</option>
+                  <option value="12.25" selected>12.25" Intermediate</option>
+                  <option value="8.5">8.50" Production</option>
+                </select>
+                <div class="slider-bound num" id="bndHole"></div>
+              </div>
+
+              <div class="slider-item">
+                <div class="slider-top">
+                  <label for="slWear">Bit Wear — h (cum. hr)</label>
+                  <span class="slider-val num" id="valWear">22 hr</span>
+                </div>
+                <input type="range" id="slWear" min="0" max="120" step="1" value="22" />
+                <div class="slider-bound num" id="bndWear"></div>
+              </div>
+            </div>
+
+            <div class="toggle-row">
+              <label class="checkbox-label">
+                <input type="checkbox" id="chkBlind" />
+                <span>Blind Drilling (Total Lost Circulation Zone)</span>
+              </label>
+            </div>
+          </div>
+
+          <!-- Right: Live Predictions + Efficiency + Plots -->
+          <div class="predictor-right">
+            <div class="pred-cards">
+              <div class="pred-card pred-card-primary">
+                <span class="pred-label">Hybrid BYM-ANN</span>
+                <strong class="pred-value num" id="predHybrid">--</strong>
+                <span class="pred-unit">m/h</span>
+              </div>
+              <div class="pred-card">
+                <span class="pred-label">MLP-ANN</span>
+                <strong class="pred-value num" id="predAnn">--</strong>
+                <span class="pred-unit">m/h</span>
+              </div>
+              <div class="pred-card">
+                <span class="pred-label">Bourgoyne-Young</span>
+                <strong class="pred-value num" id="predBym">--</strong>
+                <span class="pred-unit">m/h</span>
+              </div>
+              <div class="pred-card">
+                <span class="pred-label">Ridge Linear</span>
+                <strong class="pred-value num" id="predRidge">--</strong>
+                <span class="pred-unit">m/h</span>
+              </div>
+            </div>
+
+            <!-- Operating Envelope & Drilling Efficiency Readout -->
+            <div class="card efficiency-card">
+              <div class="card-head">
+                <h3>Operating Envelope &amp; Drilling Efficiency</h3>
+                <span class="badge" id="badgeEnvelopeStatus">Safe Envelope</span>
+              </div>
+              <div class="eff-metrics">
+                <div class="eff-item">
+                  <span class="eff-label">Bit Weight Intensity (WOB / D<sub>b</sub>)</span>
+                  <strong class="eff-val num" id="effWobPerIn">--</strong>
+                  <span class="muted small">Safe limit &le; 1.35 ton/in</span>
+                </div>
+                <div class="eff-item">
+                  <span class="eff-label">Hydraulic Power Proxy (P<sub>p</sub> &middot; Q / 10<sup>5</sup>)</span>
+                  <strong class="eff-val num" id="effPpQ">--</strong>
+                  <span class="muted small" id="effHhp">HHP: -- hp</span>
+                </div>
+                <div class="eff-item">
+                  <span class="eff-label">Safe Optimal Point</span>
+                  <strong class="eff-val num" id="effOptPoint">--</strong>
+                  <span class="muted small" id="effOptRop">Predicted ROP: --</span>
+                </div>
+              </div>
+              <p class="eff-note">
+                Engineering note: Surface rotary torque (T) is not recorded in Well K-429 daily drilling logs, so full Teale Mechanical Specific Energy (MSE) is intentionally not fabricated; optimization uses WOB/D<sub>b</sub> wear limits and hydraulic power instead.
+              </p>
+            </div>
+
+            <div class="charts-grid-2">
+              <div class="card chart-card">
+                <div class="card-head">
+                  <h3>Sensitivity Sweep</h3>
+                  <div class="btn-group">
+                    <div class="segmented segmented-sm">
+                      <button class="seg-btn active" data-sweep="wob">WOB</button>
+                      <button class="seg-btn" data-sweep="rpm">RPM</button>
+                    </div>
+                    <button class="btn btn-xs btn-ghost" data-export-chart="sensitivity" data-export-name="k429_sensitivity_sweep.png">PNG (2&times;)</button>
+                  </div>
+                </div>
+                <div class="chart-box"><canvas id="chartSensitivity"></canvas></div>
+              </div>
+
+              <div class="card chart-card">
+                <div class="card-head">
+                  <div>
+                    <h3>2D WOB &times; RPM Operating Heatmap</h3>
+                    <p class="muted small">Dashed border = safe envelope (&le; 1.35 ton/in &amp; in-bounds).</p>
+                  </div>
+                  <button class="btn btn-xs btn-ghost" id="btnExportHeatmap">PNG (2&times;)</button>
+                </div>
+                <div class="heatmap-wrap">
+                  <canvas id="canvasHeatmap" width="460" height="290"></canvas>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: LIVE RENDERED LATEX EQUATIONS (KaTeX) -->
+      <section id="tab-equations" class="tab-panel">
+        <div class="panel-header">
+          <div>
+            <h2>Governing Equations &amp; Closed-Form Trained ANN</h2>
+            <p class="muted">Live KaTeX rendering with thesis-ready LaTeX source export.</p>
+          </div>
+          <div class="btn-group">
+            <button class="btn btn-secondary" id="btnCopyElkatatny">Copy Elkatatny ANN (.tex)</button>
+            <button class="btn btn-primary" id="btnCopyAllLatex">Copy All Equations (.tex)</button>
+          </div>
+        </div>
+
+        <!-- Dynamic Elkatatny-Style Closed-Form ANN Equation -->
+        <div class="card eq-card eq-card-highlight">
+          <div class="card-head">
+            <div>
+              <h3>Closed-Form Trained MLP-ANN Equation (Elkatatny-Style)</h3>
+              <p class="muted small" id="elkatatnyMeta">Auto-populated from live C# trained weights &amp; biases (re-updates after every training run).</p>
+            </div>
+            <span class="badge badge-blue">Live Weights</span>
+          </div>
+          <div class="katex-scroll" id="eqElkatatny"></div>
+        </div>
+
+        <div class="eq-grid">
+          <div class="card eq-card">
+            <h3>1. Leakage-Free Z-Score Standardization (Inside Training Folds)</h3>
+            <div class="katex-box" id="eqZscore"></div>
+          </div>
+          <div class="card eq-card">
+            <h3>2. Constrained Bourgoyne &amp; Young (1974) Log-Linear Model</h3>
+            <div class="katex-box" id="eqBym"></div>
+            <div class="bym-coefs num" id="bymCoefsList"></div>
+          </div>
+          <div class="card eq-card">
+            <h3>3. L2-Regularized Ridge Linear Regression</h3>
+            <div class="katex-box" id="eqRidge"></div>
+          </div>
+          <div class="card eq-card">
+            <h3>4. Regularized MLP-ANN Forward Pass &amp; Loss</h3>
+            <div class="katex-box" id="eqAnn"></div>
+          </div>
+          <div class="card eq-card">
+            <h3>5. Physics-Guided Hybrid BYM-ANN Model</h3>
+            <div class="katex-box" id="eqHybrid"></div>
+          </div>
+          <div class="card eq-card">
+            <h3>6. Cross-Validation Performance Metrics</h3>
+            <div class="katex-box" id="eqMetrics"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 5: RESEARCH FIGURES GALLERY -->
+      <section id="tab-figures" class="tab-panel">
+        <div class="panel-header">
+          <div>
+            <h2>Well K-429 Research Figures Gallery</h2>
+            <p class="muted">Click any high-DPI figure to inspect at 100%&ndash;200% zoom.</p>
+          </div>
+        </div>
+        <div class="figures-grid" id="figuresGrid"></div>
+      </section>
+
+      <!-- TAB 6: BILINGUAL GLOSSARY (EN / AR) -->
+      <section id="tab-glossary" class="tab-panel">
+        <div class="panel-header">
+          <div>
+            <h2>Bilingual Drilling &amp; Machine Learning Glossary (EN / AR)</h2>
+            <p class="muted">Search petroleum engineering, hydraulics, and neural-network terminology in English and Arabic.</p>
+          </div>
+          <input type="search" id="glossarySearch" class="search-input search-wide" placeholder="Search English or Arabic term (e.g. WOB, BYM, تآكل, شبكة)..." />
+        </div>
+        <div class="chip-row" id="glossaryCategories"></div>
+        <div class="glossary-grid" id="glossaryGrid"></div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Lightbox Modal for Figures -->
+  <div id="lightbox" class="lightbox hidden" role="dialog" aria-modal="true" aria-label="Figure Viewer">
+    <div class="lightbox-bar">
+      <strong id="lbTitle">Figure</strong>
+      <div class="btn-group">
+        <button class="btn btn-xs btn-secondary" data-zoom="fit">Fit</button>
+        <button class="btn btn-xs btn-secondary" data-zoom="100">100%</button>
+        <button class="btn btn-xs btn-secondary" data-zoom="150">150%</button>
+        <button class="btn btn-xs btn-secondary" data-zoom="200">200%</button>
+        <button class="btn btn-xs btn-primary" id="lbClose">Close (Esc)</button>
+      </div>
+    </div>
+    <div class="lightbox-stage" id="lbStage">
+      <img id="lbImg" alt="" />
+    </div>
+    <p class="lightbox-caption" id="lbCaption"></p>
+  </div>
+
+  <script src="vendor/chart.umd.min.js"></script>
+  <script src="vendor/katex.min.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

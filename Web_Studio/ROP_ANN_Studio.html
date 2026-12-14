@@ -1,0 +1,1628 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ROP ANN Studio — University of Kirkuk Drilling Research Workbench</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js"></script>
+  <style>
+    :root {
+      --navy: #142f52;
+      --navy-hover: #1d4272;
+      --surface: #ffffff;
+      --canvas: #f6f8fb;
+      --ink: #0f172a;
+      --muted: #475569;
+      --hairline: rgba(15, 23, 42, 0.09);
+    }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background-color: var(--canvas);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+    }
+    h1, h2, h3 { text-wrap: balance; }
+    p { text-wrap: pretty; }
+    .tabular { font-variant-numeric: tabular-nums; }
+    .card-surface {
+      background: var(--surface);
+      border: 1px solid var(--hairline);
+      border-radius: 16px;
+      box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04), 0 10px 24px -14px rgba(20, 47, 82, 0.12);
+    }
+    .inner-surface {
+      background: #f8fafc;
+      border: 1px solid var(--hairline);
+      border-radius: 10px;
+    }
+    .tab-btn {
+      min-height: 38px;
+      border-radius: 9px;
+      transition: background-color 160ms ease-out, color 160ms ease-out, border-color 160ms ease-out, transform 140ms ease-out;
+    }
+    .tab-btn:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible {
+      outline: 2px solid #142f52;
+      outline-offset: 2px;
+    }
+    .tab-btn.active {
+      background-color: var(--navy);
+      color: #ffffff;
+      border-color: var(--navy);
+      box-shadow: 0 2px 8px -2px rgba(20, 47, 82, 0.35);
+    }
+    .btn-primary {
+      min-height: 38px;
+      border-radius: 10px;
+      background-color: var(--navy);
+      color: #ffffff;
+      transition: background-color 160ms ease-out, transform 120ms ease-out;
+    }
+    .btn-primary:hover { background-color: var(--navy-hover); }
+    .btn-primary:active { transform: translateY(1px); }
+    .btn-ghost {
+      min-height: 38px;
+      border-radius: 10px;
+      background-color: #ffffff;
+      border: 1px solid var(--hairline);
+      color: #334155;
+      transition: background-color 160ms ease-out, border-color 160ms ease-out;
+    }
+    .btn-ghost:hover { background-color: #f8fafc; border-color: rgba(20, 47, 82, 0.28); }
+    input[type="range"] {
+      accent-color: var(--navy);
+      height: 6px;
+      cursor: pointer;
+    }
+    .preset-chip {
+      min-height: 32px;
+      border-radius: 8px;
+      border: 1px solid var(--hairline);
+      background: #ffffff;
+      transition: background-color 150ms ease-out, border-color 150ms ease-out, color 150ms ease-out;
+    }
+    .preset-chip:hover { border-color: var(--navy); color: var(--navy); background: #f1f5f9; }
+    .preset-chip.active { background: #142f52; color: #ffffff; border-color: #142f52; }
+  </style>
+</head>
+<body class="min-h-screen">
+  <!-- Header -->
+  <header class="bg-white/95 backdrop-blur border-b border-slate-200/80 sticky top-0 z-20">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-[#142F52] text-white flex items-center justify-center shadow-sm">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 2v20"/><path d="M8 6h8"/><path d="M9 10h6"/><path d="M10 14h4"/><path d="M11 18h2"/>
+          </svg>
+        </div>
+        <div>
+          <h1 class="text-base sm:text-lg font-bold text-[#142F52] tracking-tight leading-tight">ROP ANN Research Studio</h1>
+          <p class="text-xs text-slate-500">University of Kirkuk · Petroleum Engineering · BYM vs. Ridge vs. MLP-ANN vs. Hybrid BYM-ANN</p>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <span id="dataset-badge" class="text-xs font-semibold px-3 py-1.5 rounded-full bg-slate-100 text-slate-700 border border-slate-200 tabular">
+          Well K-429 · 84 intervals
+        </span>
+        <button id="btn-quick-train" type="button" class="btn-primary px-4 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+          <span>Train Models</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Navigation Tabs -->
+    <nav class="max-w-7xl mx-auto px-4 sm:px-6 pb-2.5 flex flex-wrap items-center justify-between gap-2" aria-label="Workspace tabs">
+      <div class="flex flex-wrap gap-1.5">
+        <button type="button" data-tab="data" class="tab-btn active px-3.5 py-1.5 text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50">
+          1. Data &amp; Upload
+        </button>
+        <button type="button" data-tab="train" class="tab-btn px-3.5 py-1.5 text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50">
+          2. Train &amp; Benchmark
+        </button>
+        <button type="button" data-tab="sim" class="tab-btn px-3.5 py-1.5 text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50">
+          3. What-If &amp; Optimizer
+        </button>
+        <button type="button" data-tab="export" class="tab-btn px-3.5 py-1.5 text-xs font-semibold border border-slate-200 bg-white text-slate-700 hover:bg-slate-50">
+          4. Weights &amp; Export
+        </button>
+      </div>
+      <div id="status-pill" class="text-[11px] font-medium text-slate-500 tabular">
+        Ready · Leakage-free Group CV active
+      </div>
+    </nav>
+  </header>
+
+  <!-- Toast Notification -->
+  <div id="toast" role="status" aria-live="polite" class="hidden fixed bottom-5 right-5 z-50 max-w-sm px-4 py-3 rounded-xl bg-[#142F52] text-white text-xs font-medium shadow-xl border border-white/10"></div>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 py-5 space-y-5">
+
+    <!-- Honest Engineering Diagnostic Banner (Verify-First) -->
+    <div id="diagnostic-banner" class="rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 flex flex-wrap items-start justify-between gap-3 text-xs text-amber-950">
+      <div class="flex items-start gap-2.5">
+        <svg class="w-4 h-4 text-amber-700 mt-0.5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/></svg>
+        <div>
+          <span class="font-bold">Sample-Size &amp; Validation Notice:</span>
+          <span id="diagnostic-text">Single-well mode (84 daily DDR intervals from K-429 without wireline GR/DT logs). Expect low out-of-fold R² until additional offset wells or digital mud logs are appended.</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== TAB 1: DATA & UPLOAD ==================== -->
+    <section id="panel-data" class="tab-panel space-y-5">
+      <!-- KPI Strip -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        <div class="card-surface p-4">
+          <div class="text-xs text-slate-500 font-medium">Clean Intervals</div>
+          <div id="kpi-rows" class="text-2xl font-bold text-[#142F52] mt-1 tabular">84</div>
+          <div id="kpi-rows-sub" class="text-[11px] text-slate-400 mt-0.5 tabular">On-bottom formation rows</div>
+        </div>
+        <div class="card-surface p-4">
+          <div class="text-xs text-slate-500 font-medium">CV Isolation Groups</div>
+          <div id="kpi-groups" class="text-2xl font-bold text-[#142F52] mt-1 tabular">20 bits</div>
+          <div id="kpi-groups-sub" class="text-[11px] text-slate-400 mt-0.5">Zero train/test overlap</div>
+        </div>
+        <div class="card-surface p-4">
+          <div class="text-xs text-slate-500 font-medium">Depth Span (m)</div>
+          <div id="kpi-depth" class="text-2xl font-bold text-[#142F52] mt-1 tabular">0 – 1,478</div>
+          <div id="kpi-depth-sub" class="text-[11px] text-slate-400 mt-0.5 tabular">1,412.5 m clean formation</div>
+        </div>
+        <div class="card-surface p-4">
+          <div class="text-xs text-slate-500 font-medium">Median / Peak ROP (m/h)</div>
+          <div id="kpi-rop" class="text-2xl font-bold text-emerald-700 mt-1 tabular">1.50 / 4.89</div>
+          <div id="kpi-rop-sub" class="text-[11px] text-slate-400 mt-0.5 tabular">Mean 1.69 m/h</div>
+        </div>
+      </div>
+
+      <!-- Upload & Multi-Well Manager -->
+      <div class="card-surface p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-3.5">
+          <div>
+            <h2 class="text-sm font-bold text-[#142F52]">Import Excel (.xlsx) or CSV Drilling Logs</h2>
+            <p class="text-xs text-slate-500 mt-0.5">Drop <code class="bg-slate-100 px-1.5 py-0.5 rounded">K429_Drilling_Data.xlsx</code>, <code class="bg-slate-100 px-1.5 py-0.5 rounded">k429_drilling_data.csv</code>, or any new offset-well sheet. Auto-detects <code class="bg-slate-100 px-1.5 py-0.5 rounded">Drilling Data (ML)</code> tab.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <label class="inline-flex items-center gap-1.5 text-xs font-medium text-slate-700 bg-slate-50 border border-slate-200 px-3 py-1.5 rounded-lg cursor-pointer">
+              <input id="chk-append" type="checkbox" class="rounded border-slate-300">
+              <span>Append to existing wells</span>
+            </label>
+            <button id="btn-download-template" type="button" class="btn-ghost px-3 py-1.5 text-xs font-semibold">
+              Download CSV Template
+            </button>
+            <button id="btn-reset-k429" type="button" class="btn-ghost px-3 py-1.5 text-xs font-semibold text-[#142F52]">
+              Reset to Well K-429
+            </button>
+          </div>
+        </div>
+        <div id="dropzone" class="border-2 border-dashed border-slate-300 hover:border-[#142F52] rounded-xl p-6 text-center cursor-pointer transition-colors bg-slate-50/70">
+          <input id="csv-input" type="file" accept=".csv,.xlsx,.xls,text/csv" class="hidden">
+          <div class="inline-flex items-center justify-center w-10 h-10 rounded-full bg-white border border-slate-200 text-[#142F52] mb-2">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          </div>
+          <p class="text-sm font-semibold text-slate-800">Drop .xlsx or .csv file here, or click to browse</p>
+          <p class="text-xs text-slate-500 mt-1">Runs 100% locally in your browser. Uploading 3+ distinct <code class="bg-white px-1 rounded border">well_id</code> values activates true Blind-Well Validation automatically.</p>
+        </div>
+      </div>
+
+      <!-- Data Table with Hole-Section Filter -->
+      <div class="card-surface overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-3">
+            <h3 class="text-sm font-bold text-[#142F52]">Loaded Formation-Drilling Dataset</h3>
+            <span id="table-count" class="text-xs text-slate-500 tabular">Showing 84 rows</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <label for="filter-hole" class="text-xs text-slate-500 font-medium">Filter Section:</label>
+            <select id="filter-hole" class="text-xs border border-slate-200 rounded-lg px-2.5 py-1.5 bg-white text-slate-700 font-medium">
+              <option value="ALL">All Hole Sizes</option>
+            </select>
+          </div>
+        </div>
+        <div class="overflow-x-auto max-h-96 overflow-y-auto">
+          <table class="w-full text-xs text-right border-collapse">
+            <thead class="bg-[#DCE6F2] text-[#142F52] sticky top-0 z-10">
+              <tr>
+                <th class="px-3 py-2.5 text-center font-bold">Well</th>
+                <th class="px-3 py-2.5 text-center font-bold">Day</th>
+                <th class="px-3 py-2.5 font-bold">Hole (in)</th>
+                <th class="px-3 py-2.5 text-center font-bold">Bit</th>
+                <th class="px-3 py-2.5 font-bold">Mid Depth (m)</th>
+                <th class="px-3 py-2.5 font-bold">WOB (ton)</th>
+                <th class="px-3 py-2.5 font-bold">RPM</th>
+                <th class="px-3 py-2.5 font-bold">PP (psi)</th>
+                <th class="px-3 py-2.5 font-bold">Q (L/min)</th>
+                <th class="px-3 py-2.5 font-bold">MW (g/cm³)</th>
+                <th class="px-3 py-2.5 font-bold">Bit Hrs</th>
+                <th class="px-3 py-2.5 font-bold">ROP (m/h)</th>
+              </tr>
+            </thead>
+            <tbody id="data-tbody" class="divide-y divide-slate-100 tabular"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: TRAIN & BENCHMARK ==================== -->
+    <section id="panel-train" class="tab-panel hidden space-y-5">
+      <!-- Hyperparameter Controls -->
+      <div class="card-surface p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-sm font-bold text-[#142F52]">4-Model Leakage-Free Benchmark Configuration</h2>
+            <p class="text-xs text-slate-500">Compares Constrained BYM (1974), Ridge Linear, Regularized MLP-ANN, and Physics-Guided Hybrid BYM-ANN.</p>
+          </div>
+          <button id="btn-train" type="button" class="btn-primary px-4 py-2 text-xs font-semibold">
+            Run 5-Fold Benchmark
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          <div class="inner-surface p-3.5">
+            <div class="flex justify-between text-xs font-semibold text-slate-700 mb-1.5">
+              <label for="cfg-hidden">Hidden Neurons (tanh)</label>
+              <span id="val-hidden" class="text-[#142F52] tabular font-bold">4</span>
+            </div>
+            <input id="cfg-hidden" type="range" min="2" max="12" step="1" value="4" class="w-full">
+            <p class="text-[11px] text-slate-500 mt-1">4–6 prevents overfitting on small DDR sets; 8–12 suits multi-well logs.</p>
+          </div>
+          <div class="inner-surface p-3.5">
+            <div class="flex justify-between text-xs font-semibold text-slate-700 mb-1.5">
+              <label for="cfg-alpha">L2 Weight Decay (alpha)</label>
+              <span id="val-alpha" class="text-[#142F52] tabular font-bold">8.0</span>
+            </div>
+            <input id="cfg-alpha" type="range" min="0.5" max="20" step="0.5" value="8.0" class="w-full">
+            <p class="text-[11px] text-slate-500 mt-1">Stronger alpha suppresses extrapolation hooks on unseen bit runs.</p>
+          </div>
+          <div class="inner-surface p-3.5">
+            <div class="flex justify-between text-xs font-semibold text-slate-700 mb-1.5">
+              <label for="cfg-epochs">Adam Iterations</label>
+              <span id="val-epochs" class="text-[#142F52] tabular font-bold">500</span>
+            </div>
+            <input id="cfg-epochs" type="range" min="200" max="1000" step="100" value="500" class="w-full">
+            <p class="text-[11px] text-slate-500 mt-1">3-seed deterministic ensemble reduces local-minimum variance.</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Metrics Comparison Table -->
+      <div class="card-surface overflow-hidden">
+        <div class="px-4 py-3 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+          <h3 class="text-sm font-bold text-[#142F52]">Out-of-Fold Benchmark Metrics (Random vs. Honest Group CV)</h3>
+          <span id="cv-mode-note" class="text-xs text-slate-500">Bit-Run Group CV isolates unseen bits</span>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-right border-collapse">
+            <thead class="bg-[#DCE6F2] text-[#142F52]">
+              <tr>
+                <th class="px-4 py-2.5 text-left font-bold">Model</th>
+                <th class="px-3 py-2.5 font-bold">Random CV R²</th>
+                <th class="px-3 py-2.5 font-bold">Random RMSE</th>
+                <th class="px-3 py-2.5 font-bold">Group CV R²</th>
+                <th class="px-3 py-2.5 font-bold">Group RMSE (m/h)</th>
+                <th class="px-3 py-2.5 font-bold">Group MAE (m/h)</th>
+                <th class="px-3 py-2.5 font-bold">Group AAPE (%)</th>
+              </tr>
+            </thead>
+            <tbody id="metrics-tbody" class="divide-y divide-slate-100 tabular"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Charts Row 1: Depth Track & Parity Plot -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <div class="card-surface p-4">
+          <h3 class="text-sm font-bold text-[#142F52] mb-2">Depth Profile: Actual vs. Out-of-Fold Predictions</h3>
+          <div class="relative h-72">
+            <canvas id="chart-depth"></canvas>
+          </div>
+        </div>
+        <div class="card-surface p-4">
+          <h3 class="text-sm font-bold text-[#142F52] mb-2">Parity Plot: Actual vs. Predicted ROP (Group CV)</h3>
+          <div class="relative h-72">
+            <canvas id="chart-parity"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Charts Row 2: Permutation Feature Importance + BYM Exponents -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <div class="lg:col-span-7 card-surface p-4">
+          <h3 class="text-sm font-bold text-[#142F52] mb-1">Which Parameters Drive ROP? (Permutation Feature Importance)</h3>
+          <p class="text-[11px] text-slate-500 mb-2">Measured by R² drop when each feature is shuffled across the trained MLP-ANN.</p>
+          <div class="relative h-64">
+            <canvas id="chart-importance"></canvas>
+          </div>
+        </div>
+        <div class="lg:col-span-5 card-surface p-4">
+          <h3 class="text-sm font-bold text-[#142F52] mb-1">Constrained Bourgoyne &amp; Young Exponents</h3>
+          <p class="text-[11px] text-slate-500 mb-3">Fitted with non-negativity physics bounds ($a_i \ge 0$).</p>
+          <div id="bym-coef-list" class="space-y-2 text-xs tabular"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: WHAT-IF & OPTIMIZER ==================== -->
+    <section id="panel-sim" class="tab-panel hidden space-y-5">
+      <!-- K-429 Hole-Section Presets -->
+      <div class="card-surface p-4 flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-xs font-bold text-[#142F52]">Well K-429 Presets:</span>
+          <button type="button" data-preset="26" class="preset-chip px-3 py-1 text-xs font-semibold">26" Surface</button>
+          <button type="button" data-preset="17.5" class="preset-chip px-3 py-1 text-xs font-semibold">17.5" Interm.</button>
+          <button type="button" data-preset="12.25" class="preset-chip px-3 py-1 text-xs font-semibold">12.25" Loss Zone</button>
+          <button type="button" data-preset="8.5" class="preset-chip active px-3 py-1 text-xs font-semibold">8.5" Shiranish</button>
+          <button type="button" data-preset="6" class="preset-chip px-3 py-1 text-xs font-semibold">6" Reservoir</button>
+        </div>
+        <button id="btn-optimize" type="button" class="btn-primary px-3.5 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="m16 12-4-4-4 4"/><path d="M12 16V8"/></svg>
+          <span>Find Optimal WOB &amp; RPM</span>
+        </button>
+      </div>
+
+      <!-- Optimizer Result Banner (Hidden until clicked) -->
+      <div id="opt-result" class="hidden rounded-xl border border-emerald-200 bg-emerald-50/90 px-4 py-3 flex flex-wrap items-center justify-between gap-3 text-xs text-emerald-950">
+        <div>
+          <span class="font-bold">Recommended Operating Point (within safe WOB 4–12 ton, RPM 60–120):</span>
+          <span id="opt-text" class="tabular"></span>
+        </div>
+        <button id="btn-apply-opt" type="button" class="px-3 py-1 rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white text-xs font-semibold">
+          Apply to Sliders
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Sliders Column -->
+        <div class="lg:col-span-5 card-surface p-5 space-y-3.5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-bold text-[#142F52]">Drilling Parameters (What-If)</h2>
+            <button id="btn-sim-reset" type="button" class="text-xs font-semibold text-[#142F52] hover:underline">Reset Median</button>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5 text-xs">
+            <div class="inner-surface p-2.5">
+              <div class="flex justify-between font-medium text-slate-700 mb-1"><span>Hole Size (in)</span><span id="s-val-hole" class="tabular font-bold text-[#142F52]">8.50</span></div>
+              <input id="s-hole" type="range" min="6" max="26" step="0.25" value="8.5" class="w-full">
+            </div>
+            <div class="inner-surface p-2.5">
+              <div class="flex justify-between font-medium text-slate-700 mb-1"><span>Mid Depth (m)</span><span id="s-val-depth" class="tabular font-bold text-[#142F52]">950</span></div>
+              <input id="s-depth" type="range" min="20" max="1500" step="10" value="950" class="w-full">
+            </div>
+            <div class="inner-surface p-2.5">
+              <div class="flex justify-between font-medium text-slate-700 mb-1"><span>WOB (ton)</span><span id="s-val-wob" class="tabular font-bold text-[#142F52]">8.0</span></div>
+              <input id="s-wob" type="range" min="2" max="14" step="0.5" value="8.0" class="w-full">
+            </div>
+            <div class="inner-surface p-2.5">
+              <div class="flex justify-between font-medium text-slate-700 mb-1"><span>RPM</span><span id="s-val-rpm" class="tabular font-bold text-[#142F52]">80</span></div>
+              <input id="s-rpm" type="range" min="50" max="140" step="5" value="80" class="w-full">
+            </div>
+            <div class="inner-surface p-2.5">
+              <div class="flex justify-between font-medium text-slate-700 mb-1"><span>Pump Press (psi)</span><span id="s-val-pp" class="tabular font-bold text-[#142F52]">600</span></div>
+              <input id="s-pp" type="range" min="200" max="2000" step="50" value="600" class="w-full">
+            </div>
+            <div class="inner-surface p-2.5">
+              <div class="flex justify-between font-medium text-slate-700 mb-1"><span>Flow Rate (L/min)</span><span id="s-val-q" class="tabular font-bold text-[#142F52]">1600</span></div>
+              <input id="s-q" type="range" min="700" max="2600" step="50" value="1600" class="w-full">
+            </div>
+            <div class="inner-surface p-2.5">
+              <div class="flex justify-between font-medium text-slate-700 mb-1"><span>Mud Wt (g/cm³)</span><span id="s-val-mw" class="tabular font-bold text-[#142F52]">1.05</span></div>
+              <input id="s-mw" type="range" min="1.00" max="1.40" step="0.01" value="1.05" class="w-full">
+            </div>
+            <div class="inner-surface p-2.5">
+              <div class="flex justify-between font-medium text-slate-700 mb-1"><span>Bit Cum. Hrs (h)</span><span id="s-val-hrs" class="tabular font-bold text-[#142F52]">20</span></div>
+              <input id="s-hrs" type="range" min="1" max="70" step="1" value="20" class="w-full">
+            </div>
+          </div>
+
+          <label class="flex items-center gap-2 pt-1 text-xs font-medium text-slate-700 cursor-pointer">
+            <input id="s-blind" type="checkbox" class="rounded border-slate-300">
+            <span>Blind Drilling / Total Loss Water Regime (MW = 1.00)</span>
+          </label>
+
+          <!-- Derived Hydraulic Power & Bit Load Readout -->
+          <div class="grid grid-cols-2 gap-2.5 pt-2 border-t border-slate-100 text-xs">
+            <div class="bg-slate-50 rounded-lg p-2.5 border border-slate-200/70">
+              <div class="text-[11px] text-slate-500">Bit Load (WOB / d<sub>b</sub>)</div>
+              <div id="sim-wob-db" class="font-bold text-[#142F52] tabular mt-0.5">0.94 ton/in</div>
+            </div>
+            <div class="bg-slate-50 rounded-lg p-2.5 border border-slate-200/70">
+              <div class="text-[11px] text-slate-500">Pump Hydraulic Power</div>
+              <div id="sim-hhp" class="font-bold text-[#142F52] tabular mt-0.5">148 HHP</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live Output & Sensitivity Sweep -->
+        <div class="lg:col-span-7 space-y-4">
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="bg-[#142F52] text-white rounded-2xl p-4 shadow-sm">
+              <div class="text-[11px] text-slate-300 font-medium">MLP-ANN ROP</div>
+              <div id="sim-rop-ann" class="text-xl sm:text-2xl font-bold mt-1 tabular">0.00 m/h</div>
+            </div>
+            <div class="card-surface p-4">
+              <div class="text-[11px] text-slate-500 font-medium">Hybrid BYM-ANN</div>
+              <div id="sim-rop-hyb" class="text-xl sm:text-2xl font-bold text-amber-700 mt-1 tabular">0.00 m/h</div>
+            </div>
+            <div class="card-surface p-4">
+              <div class="text-[11px] text-slate-500 font-medium">Constrained BYM</div>
+              <div id="sim-rop-bym" class="text-xl sm:text-2xl font-bold text-teal-700 mt-1 tabular">0.00 m/h</div>
+            </div>
+            <div class="card-surface p-4">
+              <div class="text-[11px] text-slate-500 font-medium">Ridge Linear</div>
+              <div id="sim-rop-ridge" class="text-xl sm:text-2xl font-bold text-slate-700 mt-1 tabular">0.00 m/h</div>
+            </div>
+          </div>
+
+          <div class="card-surface p-4">
+            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+              <h3 class="text-sm font-bold text-[#142F52]">Live Sensitivity Sweep (Physics Consistency Check)</h3>
+              <select id="sweep-select" class="text-xs border border-slate-300 rounded-lg px-2.5 py-1.5 bg-white text-slate-700 font-medium">
+                <option value="bit_cum_hr">Sweep: Cumulative Bit Hours (h)</option>
+                <option value="wob_ton">Sweep: Weight on Bit (ton)</option>
+                <option value="rpm">Sweep: Rotary Speed (RPM)</option>
+                <option value="mw_gcc">Sweep: Mud Weight (g/cm³)</option>
+                <option value="q_lmin">Sweep: Flow Rate (L/min)</option>
+              </select>
+            </div>
+            <div class="relative h-72">
+              <canvas id="chart-sweep"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: WEIGHTS & EXPORT ==================== -->
+    <section id="panel-export" class="tab-panel hidden space-y-5">
+      <div class="card-surface p-5">
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <div>
+            <h2 class="text-sm font-bold text-[#142F52]">Export Research Tables, ANN Weights &amp; Thesis Summary</h2>
+            <p class="text-xs text-slate-500">Download verified metrics and weights for Chapter 4 tables, or copy a ready-to-paste Markdown summary.</p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <button id="btn-copy-summary" type="button" class="btn-ghost px-3 py-1.5 text-xs font-semibold text-[#142F52]">
+              Copy Markdown Report
+            </button>
+            <button id="btn-export-metrics" type="button" class="btn-primary px-3.5 py-1.5 text-xs font-semibold">
+              Download Metrics CSV
+            </button>
+            <button id="btn-export-weights" type="button" class="btn-ghost px-3 py-1.5 text-xs font-semibold">
+              Download ANN Weights CSV
+            </button>
+          </div>
+        </div>
+
+        <!-- Rendered LaTeX Governing Equations (KaTeX) -->
+        <div class="mb-5 p-4 inner-surface space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="text-xs font-bold text-[#142F52]">Governing Research Equations (Live LaTeX / KaTeX)</h3>
+              <p class="text-[11px] text-slate-500">Updates automatically with fitted BYM exponents and trained MLP-ANN weights.</p>
+            </div>
+            <button id="btn-copy-latex" type="button" class="btn-ghost px-3 py-1 text-xs font-semibold text-[#142F52]">
+              Copy LaTeX Source
+            </button>
+          </div>
+          <div id="latex-bym" class="bg-white border border-slate-200 rounded-lg p-3 overflow-x-auto text-sm"></div>
+          <div id="latex-ann" class="bg-white border border-slate-200 rounded-lg p-3 overflow-x-auto text-sm"></div>
+          <div id="latex-metrics" class="bg-white border border-slate-200 rounded-lg p-3 overflow-x-auto text-sm"></div>
+        </div>
+
+        <div class="mb-4">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-semibold text-slate-700">Closed-Form Algebraic MLP-ANN Formula (tanh hidden layer)</span>
+            <button id="btn-copy-eq" type="button" class="text-xs font-semibold text-[#142F52] hover:underline">Copy Equation</button>
+          </div>
+          <pre id="ann-equation" class="inner-surface p-3.5 text-[11px] text-slate-800 overflow-x-auto whitespace-pre-wrap"></pre>
+        </div>
+
+        <h3 class="text-xs font-bold text-[#142F52] mb-2">Trained MLP-ANN Weights &amp; Standardization Parameters (Ensemble Member #1)</h3>
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-right border-collapse">
+            <thead id="weights-thead" class="bg-[#DCE6F2] text-[#142F52]"></thead>
+            <tbody id="weights-tbody" class="divide-y divide-slate-100 tabular"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <script>
+    // =========================================================================
+    // 1. Embedded Verified Dataset: Well K-429 (84 Clean Formation Intervals)
+    // =========================================================================
+    const K429_CSV = `well_id,day,page,hole_size_in,bit_no,depth_from_m,depth_to_m,drill_hr,wob_ton,rpm,pp_psi,q_lmin,mw_gcc,blind_drilling
+K-429,15,1,26.0,1,0.0,24.0,7.0,2.0,100,500,2500,1.20,0
+K-429,16,2,26.0,1,24.0,34.0,3.0,4.0,100,500,2500,1.25,0
+K-429,16,2,26.0,1,34.0,47.0,10.0,4.0,100,500,2500,1.25,0
+K-429,17,3,26.0,1,47.0,65.0,10.0,4.0,100,600,2500,1.25,0
+K-429,17,3,26.0,1,65.0,71.0,12.0,4.0,100,600,2500,1.25,0
+K-429,18,4,26.0,1,71.0,98.0,24.0,5.0,100,600,2500,1.26,0
+K-429,19,5,26.0,1,98.0,104.0,6.0,7.0,100,600,2500,1.25,0
+K-429,19,5,26.0,2,104.0,131.0,10.0,7.0,100,600,2500,1.25,0
+K-429,20,6,26.0,2,131.0,142.5,14.0,7.0,100,600,2500,1.27,0
+K-429,28,13,17.5,3,142.5,167.0,11.0,10.0,120,500,2000,1.23,0
+K-429,28,13,17.5,3,167.0,169.0,4.0,10.0,120,500,2000,1.23,0
+K-429,29,14,17.5,3,169.0,181.0,7.0,10.0,120,650,1800,1.23,0
+K-429,29,14,17.5,3,181.0,190.0,3.0,10.0,120,650,1800,1.23,0
+K-429,30,14,17.5,3,190.0,210.0,14.0,10.0,120,600,1500,1.30,0
+K-429,30,14,17.5,4,210.0,214.0,3.0,10.0,120,600,1500,1.30,0
+K-429,31,15,17.5,4,214.0,230.0,8.0,8.0,100,800,2000,1.29,0
+K-429,31,15,12.25,5,230.0,232.0,1.0,8.0,100,800,2000,1.29,0
+K-429,32,16,12.25,5,232.0,253.0,7.0,8.0,100,900,2000,1.31,0
+K-429,32,16,12.25,5,253.0,277.0,12.0,8.0,100,900,2000,1.31,0
+K-429,33,17,12.25,5,277.0,284.0,3.0,7.0,70,500,900,1.32,0
+K-429,39,23,12.25,5,293.0,299.0,3.0,8.0,120,800,2000,1.34,0
+K-429,42,26,12.25,6,305.0,308.0,2.0,7.0,90,400,1400,1.24,0
+K-429,44,30,12.25,6,308.0,325.0,6.0,8.0,100,500,1600,1.26,0
+K-429,44,30,12.25,6,325.0,334.0,5.0,8.0,100,500,1600,1.26,0
+K-429,47,31,12.25,6,334.0,337.0,3.0,8.0,100,400,1800,1.25,0
+K-429,47,31,12.25,6,337.0,341.0,2.5,8.0,100,400,1800,1.25,0
+K-429,47,31,12.25,6,341.0,345.0,3.0,8.0,100,400,1800,1.25,0
+K-429,47,31,12.25,6,345.0,346.0,1.0,8.0,100,400,1800,1.25,0
+K-429,70,48,12.25,10,359.0,365.0,6.0,7.0,100,350,1800,1.05,0
+K-429,70,48,12.25,10,365.0,371.0,6.0,7.0,100,350,1800,1.05,0
+K-429,71,53,12.25,10,371.0,373.0,2.0,7.0,100,350,1800,1.05,0
+K-429,81,57,12.25,10,400.5,445.0,15.0,7.0,100,100,1600,1.00,1
+K-429,82,56,12.25,10,445.0,500.0,17.0,7.0,100,1000,1600,1.00,1
+K-429,85,55,12.25,7,500.0,511.0,6.0,7.0,100,500,1600,1.00,1
+K-429,89,59,12.25,11,511.0,599.0,18.0,7.0,100,300,1600,1.00,1
+K-429,98,64,12.25,11,599.0,612.0,7.0,7.0,90,500,1600,1.00,1
+K-429,99,63,12.25,11,612.0,632.0,9.0,7.0,90,500,1600,1.00,1
+K-429,100,68,12.25,12,632.0,670.0,12.0,7.0,90,450,1600,1.00,1
+K-429,101,67,12.25,12,670.0,682.0,8.0,7.0,90,400,1600,1.00,1
+K-429,102,67,12.25,12,682.0,685.0,2.0,7.0,90,450,1600,1.00,1
+K-429,106,71,12.25,12,685.0,705.0,11.0,7.0,90,400,1600,1.00,1
+K-429,107,70,12.25,12,705.0,732.0,17.0,7.0,90,400,1600,1.00,1
+K-429,108,69,12.25,13,732.0,795.0,21.0,7.0,90,500,1600,1.00,1
+K-429,111,73,12.25,13,795.0,800.0,3.0,7.0,90,500,1600,1.00,1
+K-429,119,79,8.5,14,800.0,817.0,17.0,6.0,60,450,1200,1.04,0
+K-429,120,78,8.5,14,817.0,824.0,6.0,8.0,80,600,1600,1.05,0
+K-429,120,78,8.5,14,824.0,826.0,1.0,8.0,80,600,1600,1.05,0
+K-429,121,83,8.5,14,826.0,872.0,24.0,8.0,80,600,1600,1.05,0
+K-429,122,82,8.5,14,872.0,901.0,20.0,8.0,80,600,1600,1.05,0
+K-429,123,81,8.5,15,901.0,932.0,17.0,8.0,80,600,1600,1.05,0
+K-429,124,86,8.5,15,932.0,990.0,24.0,8.0,80,600,1600,1.05,0
+K-429,125,85,8.5,15,990.0,1005.0,5.0,8.0,80,650,1600,1.05,0
+K-429,132,90,8.5,15,1005.0,1033.0,21.0,8.0,80,500,1600,1.05,0
+K-429,133,95,8.5,15,1033.0,1042.0,7.0,8.0,80,550,1600,1.05,0
+K-429,133,95,8.5,16,1042.0,1050.0,3.0,8.0,80,550,1600,1.05,0
+K-429,138,97,8.5,16,1050.0,1062.0,10.0,8.0,80,500,1600,1.05,0
+K-429,139,96,8.5,16,1062.0,1072.0,6.0,8.0,80,500,1600,1.05,0
+K-429,141,100,8.5,16,1072.0,1086.0,8.0,8.0,90,600,1600,1.05,0
+K-429,141,100,8.5,16,1086.0,1090.0,4.0,8.0,90,600,1600,1.05,0
+K-429,142,99,8.5,16,1090.0,1115.0,21.0,8.0,90,600,1700,1.05,0
+K-429,143,104,8.5,16,1115.0,1127.0,11.0,8.0,90,600,1600,1.05,0
+K-429,144,104,8.5,16,1127.0,1158.0,23.0,8.0,90,600,1600,1.05,0
+K-429,160,111,6.0,18,1159.0,1172.0,3.0,5.0,70,1000,1050,1.05,0
+K-429,161,116,6.0,18,1172.0,1192.0,11.0,5.0,80,1000,1050,1.05,0
+K-429,161,116,6.0,18,1192.0,1197.0,3.0,5.0,80,1000,1050,1.05,0
+K-429,162,115,6.0,18,1197.0,1220.0,24.0,5.0,70,900,850,1.05,0
+K-429,163,115,6.0,18,1220.0,1230.0,10.0,5.0,70,900,850,1.05,0
+K-429,163,115,6.0,19,1230.0,1233.0,3.0,5.0,70,900,850,1.05,0
+K-429,164,114,6.0,19,1233.0,1244.0,14.0,5.0,70,900,850,1.05,0
+K-429,167,119,6.0,19,1253.0,1275.0,24.0,5.0,70,900,900,1.05,0
+K-429,168,118,6.0,19,1275.0,1277.0,3.0,5.0,80,1000,900,1.05,0
+K-429,168,118,6.0,20,1277.0,1292.0,10.0,5.0,80,1000,900,1.05,0
+K-429,169,118,6.0,20,1292.0,1311.0,24.0,5.0,80,1000,900,1.05,0
+K-429,170,117,6.0,20,1311.0,1317.0,10.0,5.0,80,1000,900,1.05,0
+K-429,170,117,6.0,21,1317.0,1325.0,4.0,5.0,80,1000,900,1.05,0
+K-429,171,117,6.0,21,1325.0,1343.0,24.0,5.0,80,1000,900,1.06,0
+K-429,172,122,6.0,21,1343.0,1345.0,11.0,6.0,80,1500,800,1.06,0
+K-429,172,122,6.0,22,1345.0,1347.0,2.0,6.0,80,1500,800,1.06,0
+K-429,173,122,6.0,22,1347.0,1374.0,24.0,6.0,80,1500,800,1.06,0
+K-429,174,121,6.0,22,1374.0,1375.0,9.0,7.0,70,1800,750,1.06,0
+K-429,174,121,6.0,23,1375.0,1380.0,4.0,7.0,70,1800,750,1.06,0
+K-429,175,121,6.0,23,1380.0,1412.0,24.0,7.0,70,1700,750,1.06,0
+K-429,176,120,6.0,23,1412.0,1450.0,24.0,7.0,70,1800,750,1.06,0
+K-429,177,120,6.0,23,1450.0,1478.0,12.0,7.0,70,1800,750,1.06,0`;
+
+    const FEATURES = ["mid_depth_m", "hole_size_in", "wob_ton", "rpm", "pp_psi", "q_lmin", "mw_gcc", "bit_cum_hr", "blind_drilling"];
+    const FEAT_LABELS = {
+      mid_depth_m: "Mid Depth (m)", hole_size_in: "Hole Size (in)", wob_ton: "WOB (ton)",
+      rpm: "RPM", pp_psi: "Pump Press (psi)", q_lmin: "Flow Rate (L/min)",
+      mw_gcc: "Mud Wt (g/cm³)", bit_cum_hr: "Bit Cum. Hrs (h)", blind_drilling: "Blind Drill (0/1)"
+    };
+    const PRESETS = {
+      "26":    { hole: 26.0,  depth: 80,   wob: 5.0, rpm: 100, pp: 600,  q: 2500, mw: 1.25, hrs: 20, blind: false },
+      "17.5":  { hole: 17.5,  depth: 190,  wob: 9.5, rpm: 120, pp: 600,  q: 1800, mw: 1.26, hrs: 15, blind: false },
+      "12.25": { hole: 12.25, depth: 560,  wob: 7.0, rpm: 95,  pp: 450,  q: 1600, mw: 1.00, hrs: 15, blind: true  },
+      "8.5":   { hole: 8.5,   depth: 950,  wob: 8.0, rpm: 80,  pp: 600,  q: 1600, mw: 1.05, hrs: 20, blind: false },
+      "6":     { hole: 6.0,   depth: 1320, wob: 6.0, rpm: 75,  pp: 1400, q: 850,  mw: 1.06, hrs: 20, blind: false }
+    };
+
+    const state = {
+      rows: [],
+      datasetName: "Well K-429",
+      multiWell: false,
+      metrics: [],
+      importance: [],
+      trained: { bym: null, ridge: null, annEns: null, hybEns: null },
+      oofGroup: { bym: [], ridge: [], ann: [], hyb: [] },
+      lastOpt: null,
+      charts: { depth: null, parity: null, importance: null, sweep: null }
+    };
+
+    // =========================================================================
+    // 2. Utilities: Toast, PRNG, Flexible CSV & Excel (.xlsx) Importer
+    // =========================================================================
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.remove("hidden");
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.add("hidden"), 3400);
+    }
+
+    function mulberry32(seed) {
+      let a = seed >>> 0;
+      return function() {
+        a |= 0; a = (a + 0x6D2B79F5) | 0;
+        let t = Math.imul(a ^ (a >>> 15), 1 | a);
+        t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+        return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+      };
+    }
+
+    function normalizeColKey(raw) {
+      const s = String(raw || "").trim().toLowerCase().replace(/[^a-z0-9]+/g, "_");
+      const map = {
+        well: "well_id", well_id: "well_id", well_name: "well_id",
+        day: "day", hole_size_in: "hole_size_in", hole_size: "hole_size_in", bit_dia: "hole_size_in",
+        bit_no: "bit_no", bit_no_: "bit_no", bit: "bit_no",
+        depth_from_m: "depth_from_m", depth_from: "depth_from_m", from_m: "depth_from_m",
+        depth_to_m: "depth_to_m", depth_to: "depth_to_m", to_m: "depth_to_m",
+        drill_hr: "drill_hr", drill_time_h: "drill_hr", drill_time_h_: "drill_hr", hours: "drill_hr",
+        wob_ton: "wob_ton", wob_ton_: "wob_ton", wob: "wob_ton",
+        rpm: "rpm", rpm_total: "rpm",
+        pp_psi: "pp_psi", pump_press_psi: "pp_psi", pump_press_psi_: "pp_psi", spp: "pp_psi",
+        q_lmin: "q_lmin", flow_rate_l_min: "q_lmin", flow_rate_l_min_: "q_lmin", flow_in: "q_lmin",
+        mw_gcc: "mw_gcc", mud_wt_g_cm3: "mw_gcc", mud_wt_g_cm_: "mw_gcc", mud_wt: "mw_gcc",
+        blind_drilling: "blind_drilling", blind_drill_0_1: "blind_drilling", blind_drill_0_1_: "blind_drilling"
+      };
+      return map[s] || s;
+    }
+
+    function rowsFromObjects(rawObjs, defaultWell) {
+      const req = ["hole_size_in", "depth_from_m", "depth_to_m", "drill_hr", "wob_ton", "rpm", "pp_psi", "q_lmin", "mw_gcc"];
+      if (!rawObjs.length) throw new Error("No data rows found.");
+      const sampleKeys = Object.keys(rawObjs[0]);
+      const missing = req.filter(k => !sampleKeys.includes(k));
+      if (missing.length) throw new Error("Missing required columns: " + missing.join(", "));
+
+      const parsed = [];
+      rawObjs.forEach((obj, i) => {
+        const dFrom = parseFloat(obj.depth_from_m);
+        const dTo = parseFloat(obj.depth_to_m);
+        const hr = parseFloat(obj.drill_hr);
+        const wob = parseFloat(obj.wob_ton);
+        const rpm = parseFloat(obj.rpm);
+        const pp = parseFloat(obj.pp_psi);
+        const q = parseFloat(obj.q_lmin);
+        const mw = parseFloat(obj.mw_gcc);
+        const hs = parseFloat(obj.hole_size_in);
+        const bit = parseInt(obj.bit_no, 10) || 1;
+        if (!(dTo > dFrom && hr > 0 && wob > 0 && rpm > 0 && pp > 0 && q > 0 && mw > 0.7)) return;
+        const rop = (dTo - dFrom) / hr;
+        if (!(rop > 0 && rop < 100)) return;
+        parsed.push({
+          well_id: (obj.well_id && String(obj.well_id).trim()) ? String(obj.well_id).trim() : defaultWell,
+          day: parseInt(obj.day, 10) || (i + 1),
+          hole_size_in: hs,
+          bit_no: bit,
+          depth_from_m: dFrom,
+          depth_to_m: dTo,
+          mid_depth_m: 0.5 * (dFrom + dTo),
+          drill_hr: hr,
+          wob_ton: wob,
+          rpm: rpm,
+          pp_psi: pp,
+          q_lmin: q,
+          mw_gcc: mw,
+          blind_drilling: parseInt(obj.blind_drilling, 10) === 1 ? 1 : 0,
+          rop_mh: rop
+        });
+      });
+      if (parsed.length < 10) throw new Error("Fewer than 10 valid on-bottom rows remained after physical filtering.");
+      return recomputeBitHours(parsed);
+    }
+
+    function recomputeBitHours(rows) {
+      const cumMap = {};
+      rows.forEach(r => {
+        const key = r.well_id + "::" + r.bit_no;
+        const prev = cumMap[key] || 0;
+        r.bit_cum_hr = prev + 0.5 * r.drill_hr;
+        cumMap[key] = prev + r.drill_hr;
+      });
+      return rows;
+    }
+
+    function parseCSV(text, defaultWell = "Well-1") {
+      const lines = text.trim().split(/\r?\n/).filter(l => l.trim().length > 0);
+      if (lines.length < 6) throw new Error("CSV must have a header and at least 5 data rows.");
+      const hdr = lines[0].split(",").map(normalizeColKey);
+      const objs = [];
+      for (let i = 1; i < lines.length; i++) {
+        const cols = lines[i].split(",").map(s => s.trim());
+        if (cols.length < 6) continue;
+        const o = {};
+        hdr.forEach((h, idx) => { o[h] = cols[idx]; });
+        objs.push(o);
+      }
+      return rowsFromObjects(objs, defaultWell);
+    }
+
+    function parseWorkbook(arrayBuffer, defaultWell = "Well-1") {
+      if (typeof XLSX === "undefined") throw new Error("Excel parser library not loaded.");
+      const wb = XLSX.read(arrayBuffer, { type: "array" });
+      const targetSheet = wb.SheetNames.find(n => /drilling data/i.test(n)) || wb.SheetNames[0];
+      const matrix = XLSX.utils.sheet_to_json(wb.Sheets[targetSheet], { header: 1, defval: "" });
+      let headerIdx = -1;
+      for (let r = 0; r < Math.min(12, matrix.length); r++) {
+        const norm = matrix[r].map(normalizeColKey);
+        if (norm.includes("wob_ton") && norm.includes("rpm")) { headerIdx = r; break; }
+      }
+      if (headerIdx < 0) throw new Error(`Could not locate drilling columns (WOB, RPM) in sheet '${targetSheet}'.`);
+      const hdr = matrix[headerIdx].map(normalizeColKey);
+      const objs = [];
+      for (let r = headerIdx + 1; r < matrix.length; r++) {
+        const rowArr = matrix[r];
+        if (!rowArr || rowArr.every(v => v === "")) continue;
+        const o = {};
+        hdr.forEach((h, idx) => { o[h] = rowArr[idx]; });
+        objs.push(o);
+      }
+      return rowsFromObjects(objs, defaultWell);
+    }
+
+    // =========================================================================
+    // 3. In-Browser ML Engine: BYM, Ridge, MLP-ANN, Hybrid BYM-ANN
+    // =========================================================================
+    function fitStandardizer(X) {
+      const d = X[0].length, n = X.length;
+      const mu = new Array(d).fill(0), sd = new Array(d).fill(0);
+      for (let i = 0; i < n; i++) for (let j = 0; j < d; j++) mu[j] += X[i][j];
+      for (let j = 0; j < d; j++) mu[j] /= n;
+      for (let i = 0; i < n; i++) for (let j = 0; j < d; j++) sd[j] += (X[i][j] - mu[j]) ** 2;
+      for (let j = 0; j < d; j++) {
+        sd[j] = Math.sqrt(sd[j] / n);
+        if (sd[j] < 1e-8) sd[j] = 1.0;
+      }
+      return { mu, sd };
+    }
+
+    function solveLinear(A, b) {
+      const n = A.length;
+      const M = A.map((row, i) => [...row, b[i]]);
+      for (let i = 0; i < n; i++) {
+        let maxR = i;
+        for (let k = i + 1; k < n; k++) if (Math.abs(M[k][i]) > Math.abs(M[maxR][i])) maxR = k;
+        [M[i], M[maxR]] = [M[maxR], M[i]];
+        const piv = Math.abs(M[i][i]) > 1e-12 ? M[i][i] : 1e-12;
+        for (let j = i; j <= n; j++) M[i][j] /= piv;
+        for (let k = 0; k < n; k++) {
+          if (k === i) continue;
+          const f = M[k][i];
+          for (let j = i; j <= n; j++) M[k][j] -= f * M[i][j];
+        }
+      }
+      return M.map(r => r[n]);
+    }
+
+    function bymFeatures(r) {
+      const dFt = r.mid_depth_m * 3.28084;
+      return [
+        1.0,
+        (10000 - dFt) / 10000,
+        -(r.mw_gcc - 1.0),
+        Math.log(Math.max(r.wob_ton / r.hole_size_in, 1e-4)),
+        Math.log(Math.max(r.rpm / 60.0, 1e-4)),
+        -r.bit_cum_hr / 50.0,
+        Math.log(Math.max((r.pp_psi * r.q_lmin) / 1e5, 1e-4))
+      ];
+    }
+
+    function fitBYM(rowsTr) {
+      const X = rowsTr.map(bymFeatures);
+      const yLog = rowsTr.map(r => Math.log(Math.max(r.rop_mh, 1e-3)));
+      const n = X.length, p = 7;
+      const a = new Array(p).fill(0.1);
+      a[0] = 0.0;
+      const lr = 0.08;
+      for (let it = 0; it < 900; it++) {
+        const g = new Array(p).fill(0);
+        for (let i = 0; i < n; i++) {
+          let pred = 0;
+          for (let j = 0; j < p; j++) pred += X[i][j] * a[j];
+          const err = pred - yLog[i];
+          for (let j = 0; j < p; j++) g[j] += (2 / n) * err * X[i][j];
+        }
+        for (let j = 0; j < p; j++) {
+          a[j] -= lr * g[j];
+          if (j >= 1) a[j] = Math.max(0.0, Math.min(8.0, a[j]));
+        }
+      }
+      return a;
+    }
+
+    function predictBYM(coef, rows) {
+      return rows.map(r => {
+        const f = bymFeatures(r);
+        let s = 0;
+        for (let j = 0; j < f.length; j++) s += f[j] * coef[j];
+        return Math.exp(Math.max(-4, Math.min(4, s)));
+      });
+    }
+
+    function fitRidge(X, y, alpha = 12.0) {
+      const { mu, sd } = fitStandardizer(X);
+      const n = X.length, d = X[0].length, p = d + 1;
+      const Z = X.map(row => [1.0, ...row.map((v, j) => (v - mu[j]) / sd[j])]);
+      const AtA = Array.from({ length: p }, () => new Array(p).fill(0));
+      const Aty = new Array(p).fill(0);
+      for (let i = 0; i < n; i++) {
+        for (let j = 0; j < p; j++) {
+          Aty[j] += Z[i][j] * y[i];
+          for (let k = 0; k < p; k++) AtA[j][k] += Z[i][j] * Z[i][k];
+        }
+      }
+      for (let j = 1; j < p; j++) AtA[j][j] += alpha;
+      return { w: solveLinear(AtA, Aty), mu, sd };
+    }
+
+    function predictRidge(model, X) {
+      return X.map(row => {
+        let s = model.w[0];
+        for (let j = 0; j < row.length; j++) s += model.w[j + 1] * ((row[j] - model.mu[j]) / model.sd[j]);
+        return Math.max(0.05, s);
+      });
+    }
+
+    function fitANN(X, y, nHidden, alpha, epochs, seed) {
+      const { mu, sd } = fitStandardizer(X);
+      const n = X.length, d = X[0].length;
+      const Z = X.map(row => row.map((v, j) => (v - mu[j]) / sd[j]));
+      const rng = mulberry32(seed);
+      const randn = () => {
+        const u = Math.max(1e-7, rng()), v = rng();
+        return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
+      };
+
+      const W1 = Array.from({ length: d }, () => Array.from({ length: nHidden }, () => randn() * 0.25));
+      const b1 = new Array(nHidden).fill(0);
+      const W2 = Array.from({ length: nHidden }, () => randn() * 0.25);
+      let b2 = y.reduce((s, v) => s + v, 0) / n;
+
+      const mW1 = Array.from({ length: d }, () => new Array(nHidden).fill(0));
+      const vW1 = Array.from({ length: d }, () => new Array(nHidden).fill(0));
+      const mb1 = new Array(nHidden).fill(0), vb1 = new Array(nHidden).fill(0);
+      const mW2 = new Array(nHidden).fill(0), vW2 = new Array(nHidden).fill(0);
+      let mb2 = 0, vb2 = 0;
+      const lr = 0.03, beta1 = 0.9, beta2 = 0.999, eps = 1e-8;
+
+      for (let ep = 1; ep <= epochs; ep++) {
+        const gW1 = Array.from({ length: d }, () => new Array(nHidden).fill(0));
+        const gb1 = new Array(nHidden).fill(0);
+        const gW2 = new Array(nHidden).fill(0);
+        let gb2 = 0;
+
+        for (let i = 0; i < n; i++) {
+          const h = new Array(nHidden);
+          let pred = b2;
+          for (let k = 0; k < nHidden; k++) {
+            let s = b1[k];
+            for (let j = 0; j < d; j++) s += Z[i][j] * W1[j][k];
+            h[k] = Math.tanh(s);
+            pred += h[k] * W2[k];
+          }
+          const dpred = (pred - y[i]) / n;
+          gb2 += dpred;
+          for (let k = 0; k < nHidden; k++) {
+            gW2[k] += h[k] * dpred;
+            const dh = dpred * W2[k] * (1 - h[k] * h[k]);
+            gb1[k] += dh;
+            for (let j = 0; j < d; j++) gW1[j][k] += Z[i][j] * dh;
+          }
+        }
+        const bc1 = 1 - Math.pow(beta1, ep), bc2 = 1 - Math.pow(beta2, ep);
+        for (let k = 0; k < nHidden; k++) {
+          const gw = gW2[k] + (alpha / n) * W2[k];
+          mW2[k] = beta1 * mW2[k] + (1 - beta1) * gw;
+          vW2[k] = beta2 * vW2[k] + (1 - beta2) * gw * gw;
+          W2[k] -= lr * (mW2[k] / bc1) / (Math.sqrt(vW2[k] / bc2) + eps);
+
+          mb1[k] = beta1 * mb1[k] + (1 - beta1) * gb1[k];
+          vb1[k] = beta2 * vb1[k] + (1 - beta2) * gb1[k] * gb1[k];
+          b1[k] -= lr * (mb1[k] / bc1) / (Math.sqrt(vb1[k] / bc2) + eps);
+
+          for (let j = 0; j < d; j++) {
+            const g1 = gW1[j][k] + (alpha / n) * W1[j][k];
+            mW1[j][k] = beta1 * mW1[j][k] + (1 - beta1) * g1;
+            vW1[j][k] = beta2 * vW1[j][k] + (1 - beta2) * g1 * g1;
+            W1[j][k] -= lr * (mW1[j][k] / bc1) / (Math.sqrt(vW1[j][k] / bc2) + eps);
+          }
+        }
+        mb2 = beta1 * mb2 + (1 - beta1) * gb2;
+        vb2 = beta2 * vb2 + (1 - beta2) * gb2 * gb2;
+        b2 -= lr * (mb2 / bc1) / (Math.sqrt(vb2 / bc2) + eps);
+      }
+      return { W1, b1, W2, b2, mu, sd, nHidden };
+    }
+
+    function predictANN(model, X) {
+      return X.map(row => {
+        let pred = model.b2;
+        for (let k = 0; k < model.nHidden; k++) {
+          let s = model.b1[k];
+          for (let j = 0; j < row.length; j++) s += ((row[j] - model.mu[j]) / model.sd[j]) * model.W1[j][k];
+          pred += Math.tanh(s) * model.W2[k];
+        }
+        return Math.max(0.05, pred);
+      });
+    }
+
+    function fitANNEns(X, y, nHidden, alpha, epochs) {
+      return [101, 202, 303].map(s => fitANN(X, y, nHidden, alpha, epochs, s));
+    }
+
+    function predictANNEns(ens, X) {
+      const preds = ens.map(m => predictANN(m, X));
+      return X.map((_, i) => preds.reduce((s, p) => s + p[i], 0) / preds.length);
+    }
+
+    function calcMetrics(yTrue, yPred) {
+      const n = yTrue.length;
+      const meanY = yTrue.reduce((s, v) => s + v, 0) / n;
+      let ssRes = 0, ssTot = 0, mae = 0, aape = 0;
+      for (let i = 0; i < n; i++) {
+        const e = yTrue[i] - yPred[i];
+        ssRes += e * e;
+        ssTot += (yTrue[i] - meanY) ** 2;
+        mae += Math.abs(e);
+        aape += Math.abs(e / Math.max(yTrue[i], 1e-6));
+      }
+      return { r2: ssTot > 0 ? 1 - ssRes / ssTot : 0, rmse: Math.sqrt(ssRes / n), mae: mae / n, aape: (aape / n) * 100 };
+    }
+
+    function makeFolds(rows, isGroup) {
+      const rng = mulberry32(42);
+      const n = rows.length;
+      if (!isGroup) {
+        const idx = Array.from({ length: n }, (_, i) => i);
+        for (let i = n - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [idx[i], idx[j]] = [idx[j], idx[i]]; }
+        const folds = Array.from({ length: 5 }, () => []);
+        idx.forEach((v, i) => folds[i % 5].push(v));
+        return folds;
+      }
+      const wells = [...new Set(rows.map(r => r.well_id))];
+      const useWell = wells.length >= 3;
+      const keys = [...new Set(rows.map(r => useWell ? r.well_id : (r.well_id + "::" + r.bit_no)))];
+      for (let i = keys.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [keys[i], keys[j]] = [keys[j], keys[i]]; }
+      const k = Math.min(5, keys.length);
+      const keyBuckets = Array.from({ length: k }, () => new Set());
+      keys.forEach((kv, i) => keyBuckets[i % k].add(kv));
+      return keyBuckets.map(b => {
+        const arr = [];
+        rows.forEach((r, idx) => { if (b.has(useWell ? r.well_id : (r.well_id + "::" + r.bit_no))) arr.push(idx); });
+        return arr;
+      }).filter(f => f.length > 0);
+    }
+
+    // =========================================================================
+    // 4. Training Orchestration, Feature Importance & Rendering
+    // =========================================================================
+    function getXY(rows) {
+      return { X: rows.map(r => FEATURES.map(f => r[f])), y: rows.map(r => r.rop_mh) };
+    }
+
+    function computePermutationImportance(ens, X, y) {
+      const baseR2 = calcMetrics(y, predictANNEns(ens, X)).r2;
+      const rng = mulberry32(77);
+      const res = FEATURES.map((feat, j) => {
+        let sumDrop = 0;
+        const reps = 12;
+        for (let r = 0; r < reps; r++) {
+          const permCol = X.map(row => row[j]);
+          for (let i = permCol.length - 1; i > 0; i--) {
+            const k = Math.floor(rng() * (i + 1));
+            [permCol[i], permCol[k]] = [permCol[k], permCol[i]];
+          }
+          const Xp = X.map((row, i) => { const c = row.slice(); c[j] = permCol[i]; return c; });
+          sumDrop += baseR2 - calcMetrics(y, predictANNEns(ens, Xp)).r2;
+        }
+        return { feature: FEAT_LABELS[feat], key: feat, drop: Math.max(0, sumDrop / reps) };
+      });
+      return res.sort((a, b) => b.drop - a.drop);
+    }
+
+    function runFullBenchmark() {
+      const rows = state.rows;
+      const { X, y } = getXY(rows);
+      const nHidden = parseInt(document.getElementById("cfg-hidden").value, 10);
+      const alpha = parseFloat(document.getElementById("cfg-alpha").value);
+      const epochs = parseInt(document.getElementById("cfg-epochs").value, 10);
+
+      const randFolds = makeFolds(rows, false);
+      const grpFolds = makeFolds(rows, true);
+
+      function runCV(folds, kind) {
+        const oof = new Array(rows.length).fill(0);
+        folds.forEach(teIdx => {
+          const teSet = new Set(teIdx);
+          const trRows = [], Xtr = [], ytr = [], teRows = [], Xte = [];
+          rows.forEach((r, i) => {
+            if (teSet.has(i)) { teRows.push(r); Xte.push(X[i]); }
+            else { trRows.push(r); Xtr.push(X[i]); ytr.push(y[i]); }
+          });
+          let p;
+          if (kind === "bym") {
+            p = predictBYM(fitBYM(trRows), teRows);
+          } else if (kind === "ridge") {
+            p = predictRidge(fitRidge(Xtr, ytr, 12.0), Xte);
+          } else if (kind === "ann") {
+            p = predictANNEns(fitANNEns(Xtr, ytr, nHidden, alpha, epochs), Xte);
+          } else {
+            // Hybrid BYM-ANN (fit BYM strictly on training fold to prevent leakage)
+            const bymC = fitBYM(trRows);
+            const bymTr = predictBYM(bymC, trRows);
+            const bymTe = predictBYM(bymC, teRows);
+            const XhTr = Xtr.map((r, i) => [...r, bymTr[i]]);
+            const XhTe = Xte.map((r, i) => [...r, bymTe[i]]);
+            p = predictANNEns(fitANNEns(XhTr, ytr, nHidden, alpha, epochs), XhTe);
+          }
+          teIdx.forEach((origIdx, k) => oof[origIdx] = p[k]);
+        });
+        return oof;
+      }
+
+      const bymR = runCV(randFolds, "bym"), bymG = runCV(grpFolds, "bym");
+      const rdgR = runCV(randFolds, "ridge"), rdgG = runCV(grpFolds, "ridge");
+      const annR = runCV(randFolds, "ann"), annG = runCV(grpFolds, "ann");
+      const hybR = runCV(randFolds, "hyb"), hybG = runCV(grpFolds, "hyb");
+
+      state.oofGroup = { bym: bymG, ridge: rdgG, ann: annG, hyb: hybG };
+      state.metrics = [
+        { name: "Constrained Bourgoyne-Young (1974)", r: calcMetrics(y, bymR), g: calcMetrics(y, bymG) },
+        { name: "Ridge Regression (Linear ML)", r: calcMetrics(y, rdgR), g: calcMetrics(y, rdgG) },
+        { name: `MLP-ANN (${nHidden} hidden, α=${alpha.toFixed(1)})`, r: calcMetrics(y, annR), g: calcMetrics(y, annG) },
+        { name: `Hybrid BYM-ANN (${nHidden} hidden)`, r: calcMetrics(y, hybR), g: calcMetrics(y, hybG) }
+      ];
+
+      // Full-dataset fits for What-If Simulator & Export
+      state.trained.bym = fitBYM(rows);
+      state.trained.ridge = fitRidge(X, y, 12.0);
+      state.trained.annEns = fitANNEns(X, y, nHidden, alpha, epochs);
+      const bymFull = predictBYM(state.trained.bym, rows);
+      const XhFull = X.map((r, i) => [...r, bymFull[i]]);
+      state.trained.hybEns = fitANNEns(XhFull, y, nHidden, alpha, epochs);
+
+      state.importance = computePermutationImportance(state.trained.annEns, X, y);
+
+      renderMetricsTable();
+      renderBenchmarkCharts();
+      renderBYMCoefficients();
+      updateSimulator();
+      renderWeightsAndEquation();
+      document.getElementById("status-pill").textContent = `Trained 4 models · Best Group RMSE ${Math.min(...state.metrics.map(m => m.g.rmse)).toFixed(2)} m/h`;
+      showToast("Trained BYM, Ridge, MLP-ANN & Hybrid BYM-ANN cleanly.");
+    }
+
+    function renderDataTab() {
+      const rows = state.rows;
+      const wells = [...new Set(rows.map(r => r.well_id))];
+      const bits = [...new Set(rows.map(r => r.well_id + "::" + r.bit_no))];
+      state.multiWell = wells.length >= 3;
+
+      const rops = rows.map(r => r.rop_mh).sort((a, b) => a - b);
+      const medRop = rops[Math.floor(rops.length / 2)];
+      const meanRop = rops.reduce((s, v) => s + v, 0) / rops.length;
+      const maxRop = rops[rops.length - 1];
+      const minD = Math.min(...rows.map(r => r.depth_from_m));
+      const maxD = Math.max(...rows.map(r => r.depth_to_m));
+      const totDrilled = rows.reduce((s, r) => s + (r.depth_to_m - r.depth_from_m), 0);
+
+      document.getElementById("dataset-badge").textContent = `${state.datasetName} · ${rows.length} intervals`;
+      document.getElementById("kpi-rows").textContent = rows.length;
+      document.getElementById("kpi-groups").textContent = state.multiWell ? `${wells.length} wells` : `${bits.length} bits`;
+      document.getElementById("kpi-groups-sub").textContent = state.multiWell ? "Blind-Well CV active" : "Bit-Run Group CV active";
+      document.getElementById("kpi-depth").textContent = `${minD.toFixed(0)} – ${maxD.toLocaleString(undefined, { maximumFractionDigits: 0 })}`;
+      document.getElementById("kpi-depth-sub").textContent = `${totDrilled.toFixed(1)} m clean formation`;
+      document.getElementById("kpi-rop").textContent = `${medRop.toFixed(2)} / ${maxRop.toFixed(2)}`;
+      document.getElementById("kpi-rop-sub").textContent = `Mean ${meanRop.toFixed(2)} m/h`;
+      document.getElementById("cv-mode-note").textContent = state.multiWell
+        ? `Blind-Well Group CV active across ${wells.length} wells (zero leakage)`
+        : `Bit-Run Group CV active across ${bits.length} bit runs (upload >= 3 wells for Blind-Well CV)`;
+
+      // Honest diagnostic banner update
+      const banner = document.getElementById("diagnostic-banner");
+      const diagText = document.getElementById("diagnostic-text");
+      if (state.multiWell && rows.length >= 250) {
+        banner.className = "rounded-xl border border-emerald-200 bg-emerald-50/80 px-4 py-3 flex flex-wrap items-start justify-between gap-3 text-xs text-emerald-950";
+        diagText.textContent = `Multi-well dataset active (${wells.length} wells, ${rows.length} rows). Leave-Well-Out Group CV is enforcing strict blind-well testing.`;
+      } else {
+        banner.className = "rounded-xl border border-amber-200 bg-amber-50/80 px-4 py-3 flex flex-wrap items-start justify-between gap-3 text-xs text-amber-950";
+        diagText.textContent = `Small-sample / single-well mode (${wells.length} well, ${rows.length} rows without GR/Sonic logs). Out-of-fold R² will stay modest until additional offset wells or wireline logs are appended.`;
+      }
+
+      // Populate hole filter
+      const sel = document.getElementById("filter-hole");
+      const prevVal = sel.value;
+      const holes = [...new Set(rows.map(r => r.hole_size_in))].sort((a, b) => b - a);
+      sel.innerHTML = `<option value="ALL">All Hole Sizes (${rows.length})</option>` +
+        holes.map(h => `<option value="${h}">${h.toFixed(2)}" Hole (${rows.filter(r => r.hole_size_in === h).length})</option>`).join("");
+      if ([...sel.options].some(o => o.value === prevVal)) sel.value = prevVal;
+
+      renderFilteredTable();
+    }
+
+    function renderFilteredTable() {
+      const selVal = document.getElementById("filter-hole").value;
+      const shown = selVal === "ALL" ? state.rows : state.rows.filter(r => String(r.hole_size_in) === selVal);
+      document.getElementById("table-count").textContent = `Showing ${shown.length} of ${state.rows.length} clean rows`;
+      document.getElementById("data-tbody").innerHTML = shown.map(r => `
+        <tr class="hover:bg-slate-50">
+          <td class="px-3 py-1.5 text-center font-medium text-slate-700">${r.well_id}</td>
+          <td class="px-3 py-1.5 text-center text-slate-600">${r.day}</td>
+          <td class="px-3 py-1.5">${r.hole_size_in.toFixed(2)}</td>
+          <td class="px-3 py-1.5 text-center">${r.bit_no}</td>
+          <td class="px-3 py-1.5">${r.mid_depth_m.toFixed(1)}</td>
+          <td class="px-3 py-1.5 text-blue-800 font-medium">${r.wob_ton.toFixed(1)}</td>
+          <td class="px-3 py-1.5 text-blue-800 font-medium">${r.rpm}</td>
+          <td class="px-3 py-1.5">${r.pp_psi}</td>
+          <td class="px-3 py-1.5">${r.q_lmin}</td>
+          <td class="px-3 py-1.5">${r.mw_gcc.toFixed(2)}</td>
+          <td class="px-3 py-1.5">${r.bit_cum_hr.toFixed(1)}</td>
+          <td class="px-3 py-1.5 font-bold text-[#142F52]">${r.rop_mh.toFixed(2)}</td>
+        </tr>`).join("");
+    }
+
+    function renderMetricsTable() {
+      const bestRmse = Math.min(...state.metrics.map(m => m.g.rmse));
+      document.getElementById("metrics-tbody").innerHTML = state.metrics.map(m => {
+        const isBest = Math.abs(m.g.rmse - bestRmse) < 1e-6;
+        return `
+          <tr class="${isBest ? 'bg-emerald-50/70' : ''}">
+            <td class="px-4 py-2.5 text-left font-semibold text-slate-800">${m.name}${isBest ? ' <span class="ml-1.5 text-[10px] font-bold px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-800">BEST CV</span>' : ''}</td>
+            <td class="px-3 py-2.5">${m.r.r2 >= 0 ? '+' : ''}${m.r.r2.toFixed(3)}</td>
+            <td class="px-3 py-2.5">${m.r.rmse.toFixed(2)}</td>
+            <td class="px-3 py-2.5 font-bold text-[#142F52]">${m.g.r2 >= 0 ? '+' : ''}${m.g.r2.toFixed(3)}</td>
+            <td class="px-3 py-2.5 font-bold ${isBest ? 'text-emerald-700' : ''}">${m.g.rmse.toFixed(2)}</td>
+            <td class="px-3 py-2.5">${m.g.mae.toFixed(2)}</td>
+            <td class="px-3 py-2.5">${m.g.aape.toFixed(1)}%</td>
+          </tr>`;
+      }).join("");
+    }
+
+    function renderBYMCoefficients() {
+      const c = state.trained.bym;
+      const items = [
+        ["a₁ (Formation drillability)", c[0]],
+        ["a₂ (Normal compaction / depth)", c[1]],
+        ["a₄ (Overbalance / mud weight)", c[2]],
+        ["a₅ (Weight on bit / d_b)", c[3]],
+        ["a₆ (Rotary speed RPM)", c[4]],
+        ["a₇ (Bit wear / cum. hours)", c[5]],
+        ["a₈ (Bit hydraulics PP·Q)", c[6]]
+      ];
+      document.getElementById("bym-coef-list").innerHTML = items.map(([lbl, val]) => `
+        <div class="flex items-center justify-between py-1.5 px-2.5 rounded-lg bg-slate-50 border border-slate-200/70">
+          <span class="text-slate-700 font-medium">${lbl}</span>
+          <span class="font-bold text-[#142F52]">${val.toFixed(4)}</span>
+        </div>`).join("");
+    }
+
+    function renderBenchmarkCharts() {
+      const rows = state.rows;
+      const labels = rows.map(r => r.mid_depth_m.toFixed(0));
+      const yActual = rows.map(r => r.rop_mh);
+
+      if (state.charts.depth) state.charts.depth.destroy();
+      state.charts.depth = new Chart(document.getElementById("chart-depth"), {
+        type: "line",
+        data: {
+          labels,
+          datasets: [
+            { label: "Actual ROP", data: yActual, borderColor: "#142F52", backgroundColor: "#142F52", borderWidth: 1.8, pointRadius: 2.2, tension: 0.15 },
+            { label: "MLP-ANN (Group CV)", data: state.oofGroup.ann, borderColor: "#D97706", backgroundColor: "#D97706", borderWidth: 1.8, pointRadius: 2, borderDash: [4, 3], tension: 0.2 },
+            { label: "Constrained BYM", data: state.oofGroup.bym, borderColor: "#0F766E", backgroundColor: "#0F766E", borderWidth: 1.4, pointRadius: 0, tension: 0.2 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: "top", labels: { boxWidth: 12, font: { size: 11 } } } },
+          scales: {
+            x: { title: { display: true, text: "Mid Depth (m)", font: { size: 11 } }, ticks: { maxTicksLimit: 10 } },
+            y: { title: { display: true, text: "ROP (m/h)", font: { size: 11 } }, beginAtZero: true }
+          }
+        }
+      });
+
+      const maxV = Math.ceil(Math.max(...yActual, ...state.oofGroup.ann) + 0.5);
+      if (state.charts.parity) state.charts.parity.destroy();
+      state.charts.parity = new Chart(document.getElementById("chart-parity"), {
+        type: "scatter",
+        data: {
+          datasets: [
+            { label: "MLP-ANN (Group CV)", data: yActual.map((v, i) => ({ x: v, y: state.oofGroup.ann[i] })), backgroundColor: "rgba(217,119,6,0.78)", pointRadius: 4 },
+            { label: "Constrained BYM", data: yActual.map((v, i) => ({ x: v, y: state.oofGroup.bym[i] })), backgroundColor: "rgba(15,118,110,0.65)", pointRadius: 3.5 },
+            { label: "1:1 Ideal", type: "line", data: [{ x: 0, y: 0 }, { x: maxV, y: maxV }], borderColor: "#64748b", borderDash: [5, 5], borderWidth: 1.2, pointRadius: 0 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: "top", labels: { boxWidth: 12, font: { size: 11 } } } },
+          scales: {
+            x: { title: { display: true, text: "Actual ROP (m/h)", font: { size: 11 } }, min: 0, max: maxV },
+            y: { title: { display: true, text: "Predicted ROP (m/h)", font: { size: 11 } }, min: 0, max: maxV }
+          }
+        }
+      });
+
+      if (state.charts.importance) state.charts.importance.destroy();
+      state.charts.importance = new Chart(document.getElementById("chart-importance"), {
+        type: "bar",
+        data: {
+          labels: state.importance.map(d => d.feature),
+          datasets: [{
+            label: "Permutation R² Drop",
+            data: state.importance.map(d => Number(d.drop.toFixed(4))),
+            backgroundColor: "#2B5B84",
+            borderRadius: 5
+          }]
+        },
+        options: {
+          indexAxis: "y",
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: { title: { display: true, text: "Importance (R² Drop when Shuffled)", font: { size: 11 } }, beginAtZero: true },
+            y: { ticks: { font: { size: 11 } } }
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // 5. What-If Simulator, Presets & WOB/RPM Optimizer
+    // =========================================================================
+    function getSimPoint() {
+      const blind = document.getElementById("s-blind").checked ? 1 : 0;
+      const mw = blind ? 1.00 : parseFloat(document.getElementById("s-mw").value);
+      return {
+        mid_depth_m: parseFloat(document.getElementById("s-depth").value),
+        hole_size_in: parseFloat(document.getElementById("s-hole").value),
+        wob_ton: parseFloat(document.getElementById("s-wob").value),
+        rpm: parseFloat(document.getElementById("s-rpm").value),
+        pp_psi: parseFloat(document.getElementById("s-pp").value),
+        q_lmin: parseFloat(document.getElementById("s-q").value),
+        mw_gcc: mw,
+        bit_cum_hr: parseFloat(document.getElementById("s-hrs").value),
+        blind_drilling: blind
+      };
+    }
+
+    function predictPointAll(pt) {
+      const xArr = [FEATURES.map(f => pt[f])];
+      const pAnn = predictANNEns(state.trained.annEns, xArr)[0];
+      const pBym = predictBYM(state.trained.bym, [pt])[0];
+      const pRdg = predictRidge(state.trained.ridge, xArr)[0];
+      const pHyb = predictANNEns(state.trained.hybEns, [[...xArr[0], pBym]])[0];
+      return { pAnn, pHyb, pBym, pRdg };
+    }
+
+    function updateSimulator() {
+      if (!state.trained.annEns) return;
+      const pt = getSimPoint();
+      document.getElementById("s-val-hole").textContent = pt.hole_size_in.toFixed(2);
+      document.getElementById("s-val-depth").textContent = pt.mid_depth_m.toFixed(0);
+      document.getElementById("s-val-wob").textContent = pt.wob_ton.toFixed(1);
+      document.getElementById("s-val-rpm").textContent = pt.rpm.toFixed(0);
+      document.getElementById("s-val-pp").textContent = pt.pp_psi.toFixed(0);
+      document.getElementById("s-val-q").textContent = pt.q_lmin.toFixed(0);
+      document.getElementById("s-val-mw").textContent = pt.mw_gcc.toFixed(2);
+      document.getElementById("s-val-hrs").textContent = pt.bit_cum_hr.toFixed(0);
+
+      // Engineering ratios: WOB/db and HHP = (PP_psi * Q_gpm) / 1714
+      const qGpm = pt.q_lmin * 0.264172;
+      const hhp = (pt.pp_psi * qGpm) / 1714.0;
+      document.getElementById("sim-wob-db").textContent = `${(pt.wob_ton / pt.hole_size_in).toFixed(2)} ton/in`;
+      document.getElementById("sim-hhp").textContent = `${hhp.toFixed(0)} HHP`;
+
+      const { pAnn, pHyb, pBym, pRdg } = predictPointAll(pt);
+      document.getElementById("sim-rop-ann").textContent = `${pAnn.toFixed(2)} m/h`;
+      document.getElementById("sim-rop-hyb").textContent = `${pHyb.toFixed(2)} m/h`;
+      document.getElementById("sim-rop-bym").textContent = `${pBym.toFixed(2)} m/h`;
+      document.getElementById("sim-rop-ridge").textContent = `${pRdg.toFixed(2)} m/h`;
+
+      // Live Sensitivity Sweep
+      const sweepKey = document.getElementById("sweep-select").value;
+      const ranges = { bit_cum_hr: [1, 65], wob_ton: [2, 14], rpm: [50, 140], mw_gcc: [1.00, 1.38], q_lmin: [750, 2500] };
+      const [lo, hi] = ranges[sweepKey];
+      const steps = 25;
+      const xLabels = [], swRows = [];
+      for (let i = 0; i <= steps; i++) {
+        const val = lo + (hi - lo) * (i / steps);
+        xLabels.push(sweepKey === "mw_gcc" ? val.toFixed(2) : val.toFixed(1));
+        const copy = { ...pt, [sweepKey]: val };
+        if (sweepKey === "mw_gcc") copy.blind_drilling = val <= 1.005 ? 1 : 0;
+        swRows.push(copy);
+      }
+      const swX = swRows.map(r => FEATURES.map(f => r[f]));
+      const annCurve = predictANNEns(state.trained.annEns, swX);
+      const bymCurve = predictBYM(state.trained.bym, swRows);
+      const hybCurve = predictANNEns(state.trained.hybEns, swX.map((r, i) => [...r, bymCurve[i]]));
+
+      if (state.charts.sweep) state.charts.sweep.destroy();
+      state.charts.sweep = new Chart(document.getElementById("chart-sweep"), {
+        type: "line",
+        data: {
+          labels: xLabels,
+          datasets: [
+            { label: "MLP-ANN", data: annCurve, borderColor: "#142F52", backgroundColor: "#142F52", borderWidth: 2.2, pointRadius: 0, tension: 0.25 },
+            { label: "Hybrid BYM-ANN", data: hybCurve, borderColor: "#D97706", backgroundColor: "#D97706", borderWidth: 1.8, pointRadius: 0, tension: 0.25 },
+            { label: "Constrained BYM (Physics)", data: bymCurve, borderColor: "#0F766E", backgroundColor: "#0F766E", borderWidth: 2.0, borderDash: [5, 4], pointRadius: 0, tension: 0.25 }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { position: "top", labels: { boxWidth: 12, font: { size: 11 } } } },
+          scales: {
+            x: { title: { display: true, text: FEAT_LABELS[sweepKey], font: { size: 11 } }, ticks: { maxTicksLimit: 9 } },
+            y: { title: { display: true, text: "Predicted ROP (m/h)", font: { size: 11 } }, beginAtZero: true }
+          }
+        }
+      });
+    }
+
+    function applyPreset(key) {
+      const p = PRESETS[key];
+      if (!p) return;
+      document.getElementById("s-hole").value = p.hole;
+      document.getElementById("s-depth").value = p.depth;
+      document.getElementById("s-wob").value = p.wob;
+      document.getElementById("s-rpm").value = p.rpm;
+      document.getElementById("s-pp").value = p.pp;
+      document.getElementById("s-q").value = p.q;
+      document.getElementById("s-mw").value = p.mw;
+      document.getElementById("s-hrs").value = p.hrs;
+      document.getElementById("s-blind").checked = p.blind;
+      document.querySelectorAll(".preset-chip").forEach(b => b.classList.toggle("active", b.dataset.preset === key));
+      document.getElementById("opt-result").classList.add("hidden");
+      updateSimulator();
+    }
+
+    function runOptimizer() {
+      const pt = getSimPoint();
+      const curRop = predictPointAll(pt).pAnn;
+      let best = { wob: pt.wob_ton, rpm: pt.rpm, rop: curRop };
+      for (let wob = 4.0; wob <= 12.0; wob += 0.5) {
+        for (let rpm = 60; rpm <= 120; rpm += 5) {
+          const cand = { ...pt, wob_ton: wob, rpm };
+          const r = predictPointAll(cand).pAnn;
+          if (r > best.rop) best = { wob, rpm, rop: r };
+        }
+      }
+      state.lastOpt = best;
+      const gainPct = ((best.rop - curRop) / Math.max(curRop, 1e-6)) * 100;
+      document.getElementById("opt-text").textContent =
+        ` WOB = ${best.wob.toFixed(1)} ton, RPM = ${best.rpm} → Predicted MLP-ANN ROP = ${best.rop.toFixed(2)} m/h (${gainPct >= 0 ? '+' : ''}${gainPct.toFixed(1)}% vs. current).`;
+      document.getElementById("opt-result").classList.remove("hidden");
+    }
+
+    // =========================================================================
+    // 6. Weights & Export Tab
+    // =========================================================================
+    function renderWeightsAndEquation() {
+      const m = state.trained.annEns[0];
+      const nh = m.nHidden;
+      let hCols = `<th class="px-3 py-2 text-left font-bold">Feature</th><th class="px-2 py-2 font-bold">Mean (μ)</th><th class="px-2 py-2 font-bold">Std (σ)</th>`;
+      for (let k = 0; k < nh; k++) hCols += `<th class="px-2 py-2 font-bold">W1_H${k + 1}</th>`;
+      document.getElementById("weights-thead").innerHTML = `<tr>${hCols}</tr>`;
+
+      let bodyHtml = FEATURES.map((f, j) => {
+        let cells = `<td class="px-3 py-1.5 text-left font-medium text-slate-800">${f}</td><td class="px-2 py-1.5">${m.mu[j].toFixed(3)}</td><td class="px-2 py-1.5">${m.sd[j].toFixed(3)}</td>`;
+        for (let k = 0; k < nh; k++) cells += `<td class="px-2 py-1.5">${m.W1[j][k].toFixed(4)}</td>`;
+        return `<tr>${cells}</tr>`;
+      }).join("");
+      bodyHtml += `<tr class="bg-slate-50 font-semibold"><td class="px-3 py-1.5 text-left">b1 (Hidden Bias)</td><td>—</td><td>—</td>${m.b1.map(v => `<td class="px-2 py-1.5">${v.toFixed(4)}</td>`).join("")}</tr>`;
+      bodyHtml += `<tr class="bg-slate-50 font-semibold"><td class="px-3 py-1.5 text-left">W2 (Output Weight)</td><td>—</td><td>—</td>${m.W2.map(v => `<td class="px-2 py-1.5">${v.toFixed(4)}</td>`).join("")}</tr>`;
+      bodyHtml += `<tr class="bg-emerald-50/70 font-bold"><td class="px-3 py-1.5 text-left text-[#142F52]">b2 (Output Bias)</td><td class="px-2 py-1.5 text-[#142F52]">${m.b2.toFixed(4)}</td><td>—</td>${new Array(nh).fill("<td>—</td>").join("")}</tr>`;
+      document.getElementById("weights-tbody").innerHTML = bodyHtml;
+
+      const terms = m.W2.map((w, k) => `${w >= 0 ? '+' : ''}${w.toFixed(4)}*TANH(H${k + 1})`).join(" ");
+      document.getElementById("ann-equation").textContent =
+        `ROP_pred = ${m.b2.toFixed(4)} ${terms}\n` +
+        `where H_k = b1_k + SUM_j [ W1_{j,k} * (X_j - mu_j) / sd_j ]  (for k = 1..${nh})`;
+
+      // Render live KaTeX equations
+      const c = state.trained.bym;
+      const bymTex = `\\ln(\\text{ROP}) = ${c[0].toFixed(4)} + ${c[1].toFixed(4)}\\left(\\frac{10000 - D_{\\text{ft}}}{10000}\\right) - ${c[2].toFixed(4)}(\\text{MW}-1) + ${c[3].toFixed(4)}\\ln\\!\\left(\\frac{\\text{WOB}}{d_b}\\right) + ${c[4].toFixed(4)}\\ln\\!\\left(\\frac{N}{60}\\right) - ${c[5].toFixed(4)}\\left(\\frac{h_{\\text{cum}}}{50}\\right) + ${c[6].toFixed(4)}\\ln\\!\\left(\\frac{P_p Q}{10^5}\\right)`;
+      const annTermsTex = m.W2.map((w, k) => `${w >= 0 ? '+' : ''}${w.toFixed(4)}\\tanh(H_${k + 1})`).join(' ');
+      const annTex = `\\widehat{\\text{ROP}}_{\\text{ANN}} = ${m.b2.toFixed(4)} ${annTermsTex}, \\qquad H_k = b_{1,k} + \\sum_{j=1}^{9} W_{1,jk}\\left(\\frac{x_j - \\mu_j}{\\sigma_j}\\right)`;
+      const metTex = `R^2 = 1 - \\frac{\\sum(y_i - \\hat{y}_i)^2}{\\sum(y_i - \\bar{y})^2}, \\quad \\text{RMSE} = \\sqrt{\\frac{1}{N}\\sum(y_i - \\hat{y}_i)^2}, \\quad \\text{AAPE} = \\frac{100}{N}\\sum\\left|\\frac{y_i - \\hat{y}_i}{y_i}\\right|`;
+      state.latestLatex = `% Constrained Bourgoyne & Young (1974)\n\\begin{equation}\n${bymTex}\n\\end{equation}\n\n% Regularized MLP-ANN\n\\begin{equation}\n${annTex}\n\\end{equation}\n\n% Evaluation Metrics\n\\begin{equation}\n${metTex}\n\\end{equation}`;
+
+      const renderTex = (elId, tex) => {
+        const el = document.getElementById(elId);
+        if (typeof katex !== "undefined" && katex.render) {
+          katex.render(tex, el, { displayMode: true, throwOnError: false });
+        } else {
+          el.textContent = tex;
+        }
+      };
+      renderTex("latex-bym", bymTex);
+      renderTex("latex-ann", annTex);
+      renderTex("latex-metrics", metTex);
+    }
+
+    function downloadCSV(filename, content) {
+      const blob = new Blob([content], { type: "text/csv;charset=utf-8;" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = filename;
+      document.body.appendChild(a); a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function copyText(txt, okMsg) {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(() => showToast(okMsg)).catch(() => fallbackCopy(txt, okMsg));
+      } else {
+        fallbackCopy(txt, okMsg);
+      }
+    }
+
+    function fallbackCopy(txt, okMsg) {
+      const ta = document.createElement("textarea");
+      ta.value = txt; document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); showToast(okMsg); } catch (e) { showToast("Copy failed: " + e.message); }
+      document.body.removeChild(ta);
+    }
+
+    // =========================================================================
+    // 7. Event Wiring & Initialization
+    // =========================================================================
+    function switchTab(tabName) {
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.toggle("active", b.dataset.tab === tabName));
+      document.querySelectorAll(".tab-panel").forEach(p => p.classList.toggle("hidden", p.id !== "panel-" + tabName));
+      if (tabName === "train" && state.charts.depth) {
+        state.charts.depth.resize(); state.charts.parity.resize();
+        if (state.charts.importance) state.charts.importance.resize();
+      }
+      if (tabName === "sim" && state.charts.sweep) state.charts.sweep.resize();
+    }
+
+    document.querySelectorAll(".tab-btn").forEach(btn => btn.addEventListener("click", () => switchTab(btn.dataset.tab)));
+    document.querySelectorAll(".preset-chip").forEach(btn => btn.addEventListener("click", () => applyPreset(btn.dataset.preset)));
+
+    ["cfg-hidden", "cfg-alpha", "cfg-epochs"].forEach(id => {
+      document.getElementById(id).addEventListener("input", e => {
+        document.getElementById(id.replace("cfg-", "val-")).textContent =
+          id === "cfg-alpha" ? parseFloat(e.target.value).toFixed(1) : e.target.value;
+      });
+    });
+
+    document.getElementById("filter-hole").addEventListener("change", renderFilteredTable);
+    document.getElementById("btn-train").addEventListener("click", runFullBenchmark);
+    document.getElementById("btn-quick-train").addEventListener("click", () => { switchTab("train"); runFullBenchmark(); });
+    document.getElementById("btn-optimize").addEventListener("click", runOptimizer);
+    document.getElementById("btn-apply-opt").addEventListener("click", () => {
+      if (!state.lastOpt) return;
+      document.getElementById("s-wob").value = state.lastOpt.wob;
+      document.getElementById("s-rpm").value = state.lastOpt.rpm;
+      updateSimulator();
+      showToast("Applied optimal WOB & RPM to simulator.");
+    });
+
+    ["s-hole", "s-depth", "s-wob", "s-rpm", "s-pp", "s-q", "s-mw", "s-hrs", "s-blind", "sweep-select"].forEach(id => {
+      document.getElementById(id).addEventListener("input", updateSimulator);
+      document.getElementById(id).addEventListener("change", updateSimulator);
+    });
+
+    document.getElementById("btn-sim-reset").addEventListener("click", () => applyPreset("8.5"));
+
+    // File Upload (.csv and .xlsx) + Append Mode
+    const dropzone = document.getElementById("dropzone");
+    const csvInput = document.getElementById("csv-input");
+    function handleFile(file) {
+      if (!file) return;
+      const isExcel = /\.xlsx?$/i.test(file.name);
+      const baseName = file.name.replace(/\.(csv|xlsx?)$/i, "");
+      const appendMode = document.getElementById("chk-append").checked;
+      const reader = new FileReader();
+      reader.onload = ev => {
+        try {
+          const newRows = isExcel ? parseWorkbook(ev.target.result, baseName) : parseCSV(ev.target.result, baseName);
+          if (appendMode) {
+            state.rows = recomputeBitHours([...state.rows, ...newRows]);
+            const nWells = new Set(state.rows.map(r => r.well_id)).size;
+            state.datasetName = `${nWells} Combined Wells`;
+          } else {
+            state.rows = newRows;
+            state.datasetName = baseName;
+          }
+          renderDataTab();
+          runFullBenchmark();
+          showToast(`${appendMode ? 'Appended' : 'Loaded'} ${file.name} (${newRows.length} rows; total ${state.rows.length}).`);
+        } catch (err) {
+          showToast("Import error: " + err.message);
+        }
+      };
+      if (isExcel) reader.readAsArrayBuffer(file);
+      else reader.readAsText(file);
+    }
+
+    dropzone.addEventListener("click", () => csvInput.click());
+    csvInput.addEventListener("change", e => handleFile(e.target.files[0]));
+    dropzone.addEventListener("dragover", e => { e.preventDefault(); dropzone.classList.add("border-[#142F52]", "bg-blue-50/40"); });
+    dropzone.addEventListener("dragleave", () => dropzone.classList.remove("border-[#142F52]", "bg-blue-50/40"));
+    dropzone.addEventListener("drop", e => { e.preventDefault(); dropzone.classList.remove("border-[#142F52]", "bg-blue-50/40"); handleFile(e.dataTransfer.files[0]); });
+
+    document.getElementById("btn-reset-k429").addEventListener("click", () => {
+      state.rows = parseCSV(K429_CSV, "K-429");
+      state.datasetName = "Well K-429";
+      document.getElementById("chk-append").checked = false;
+      renderDataTab();
+      runFullBenchmark();
+      showToast("Reset to Well K-429 (84 clean intervals).");
+    });
+
+    document.getElementById("btn-download-template").addEventListener("click", () => {
+      downloadCSV("rop_multiwell_template.csv", K429_CSV);
+      showToast("Downloaded CSV template with Well K-429 schema.");
+    });
+
+    document.getElementById("btn-export-metrics").addEventListener("click", () => {
+      const hdr = "Model,RandomCV_R2,RandomCV_RMSE,GroupCV_R2,GroupCV_RMSE,GroupCV_MAE,GroupCV_AAPE_%";
+      const lines = state.metrics.map(m =>
+        `"${m.name}",${m.r.r2.toFixed(4)},${m.r.rmse.toFixed(4)},${m.g.r2.toFixed(4)},${m.g.rmse.toFixed(4)},${m.g.mae.toFixed(4)},${m.g.aape.toFixed(2)}`
+      );
+      downloadCSV("rop_model_metrics.csv", [hdr, ...lines].join("\n"));
+    });
+
+    document.getElementById("btn-export-weights").addEventListener("click", () => {
+      const m = state.trained.annEns[0];
+      const hdr = ["Feature", "Mean_mu", "Std_sd", ...Array.from({ length: m.nHidden }, (_, k) => `W1_H${k + 1}`)].join(",");
+      const rows = FEATURES.map((f, j) => [f, m.mu[j].toFixed(4), m.sd[j].toFixed(4), ...m.W1[j].map(v => v.toFixed(4))].join(","));
+      rows.push(["b1_HiddenBias", "", "", ...m.b1.map(v => v.toFixed(4))].join(","));
+      rows.push(["W2_OutputWeight", "", "", ...m.W2.map(v => v.toFixed(4))].join(","));
+      rows.push(["b2_OutputBias", m.b2.toFixed(4), "", ...new Array(m.nHidden).fill("")].join(","));
+      downloadCSV("rop_ann_weights.csv", [hdr, ...rows].join("\n"));
+    });
+
+    document.getElementById("btn-copy-eq").addEventListener("click", () => {
+      copyText(document.getElementById("ann-equation").textContent, "Equation copied to clipboard.");
+    });
+
+    document.getElementById("btn-copy-latex").addEventListener("click", () => {
+      copyText(state.latestLatex || "", "LaTeX equations copied to clipboard.");
+    });
+
+    document.getElementById("btn-copy-summary").addEventListener("click", () => {
+      const md = [
+        `### ROP Benchmark Summary (${state.datasetName}, N = ${state.rows.length})`,
+        "| Model | Random CV R² | Group CV R² | Group RMSE (m/h) | Group MAE (m/h) | Group AAPE (%) |",
+        "| :--- | ---: | ---: | ---: | ---: | ---: |",
+        ...state.metrics.map(m => `| ${m.name} | ${m.r.r2.toFixed(3)} | ${m.g.r2.toFixed(3)} | ${m.g.rmse.toFixed(2)} | ${m.g.mae.toFixed(2)} | ${m.g.aape.toFixed(1)}% |`)
+      ].join("\n");
+      copyText(md, "Markdown benchmark table copied for your thesis.");
+    });
+
+    // Boot
+    state.rows = parseCSV(K429_CSV, "K-429");
+    renderDataTab();
+    runFullBenchmark();
+  </script>
+</body>
+</html>

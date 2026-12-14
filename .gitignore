@@ -1,0 +1,36 @@
+# .NET / Visual Studio build outputs & caches
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.cache
+TestResults/
+
+# Build, publish & packaged outputs
+dist/
+publish/
+release/
+*.WebView2/
+*.exe
+*.msi
+*.pdb
+*.nupkg
+
+# Python & Node caches
+__pycache__/
+*.pyc
+.venv/
+venv/
+node_modules/
+
+# Secrets, local references & PDFs (NEVER commit)
+.env
+.env.*
+*.pdf
+_local_refs/
+
+# OS & logs
+.DS_Store
+Thumbs.db
+*.log
